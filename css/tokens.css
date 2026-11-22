@@ -1,15 +1,14 @@
 :root{
   /* Flat fills, square corners, high contrast.
-     Purple is the panel; muted lanes and the chord ruler print in its lavender (--mid).
+     Purple is the panel; muted lanes print in its lavender (--mid).
      Each synth lane has its own hue, so lanes are told apart at a glance:
        1 saw orange · 2 square blue · 3 tri green · 4 bell yellow
        5 acid violet · 6 pluck red · 7 pad grey · 8 organ cyan
-     The chord ruler prints in lavender (--mid) like a muted lane: it never sounds.
      The violet is kept vivid and pinker than --mid, so a sounding lane never reads as muted.
      Every colour keeps black type readable on it. */
   --ground:#000;   /* black */
   --deep:#48237a;     /* keys, empty steps */
-  --mid:#9a78dc;      /* muted notes, chord ruler, rules, ticks */
+  --mid:#9a78dc;      /* muted notes, rules, ticks */
   --soft:#c2aef0;     /* secondary type */
   --print:#f7f2ff;    /* type and lit keys */
   --g-mid:#4fe58c;    /* play button while playing */

@@ -132,6 +132,18 @@
     {
       "content": "save for temporary svae , reload to load hat temp save and undo, to get to the prvious chnange. how do we save the state? json file?",
       "attachments": []
+    },
+    {
+      "content": "cool. it works. I dont understand the first line: chord one per bar",
+      "attachments": []
+    },
+    {
+      "content": "but how do I mmodify the progression?",
+      "attachments": []
+    },
+    {
+      "content": "I think we can just remove that lane. the info is already on the left",
+      "attachments": []
     }
   ],
   "metadata": {

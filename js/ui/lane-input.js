@@ -60,7 +60,7 @@ export class LaneInput {
 
   #onChange = e => {
     const lane = e.target.closest(".lane");
-    if (!lane || +lane.dataset.k < 0) return;
+    if (!lane) return;
     const k = +lane.dataset.k;
     if (e.target.matches(".sel.len")) this.actions.setTrackLen(k, +e.target.value);
     else if (e.target.matches(".sel.gate")) this.actions.setGate(k, +e.target.value);
