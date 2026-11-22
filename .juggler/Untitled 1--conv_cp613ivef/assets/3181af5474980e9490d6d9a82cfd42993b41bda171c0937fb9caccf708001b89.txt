@@ -1,0 +1,49 @@
+import { loadPref, savePref } from "../core/storage.js";
+
+// A "state" here is one plain JSON object: { slot, globals, tracks } — the playing pattern slot,
+// the shared globals (snapshotGlobals) and that slot's 16 tracks (snapshotTracks).
+
+// Undo: the states from before each change, newest last (memento stack).
+// Changes that come in a stream (dragging a note longer, moving the tempo slider, clicking Shift
+// several times) share one undo step: a change with the same key within `merge` ms of the last
+// one adds no new step.
+export class History {
+  #states = [];
+  #lastKey = null;
+  #lastAt = 0;
+
+  constructor({ limit = 50, merge = 1500 } = {}) {
+    this.limit = limit;
+    this.merge = merge;
+  }
+
+  get canUndo() { return this.#states.length > 0; }
+
+  // capture: called only when the step is really taken, so merged steps cost nothing
+  push(capture, key = null) {
+    const now = performance.now();
+    if (key && key === this.#lastKey && now - this.#lastAt < this.merge) { this.#lastAt = now; return; }
+    this.#states.push(capture());
+    if (this.#states.length > this.limit) this.#states.shift();
+    this.#lastKey = key;
+    this.#lastAt = now;
+  }
+
+  pop() {
+    this.#lastKey = null;
+    return this.#states.pop() || null;
+  }
+}
+
+// The temporary save (SAVE / RELOAD): one state, kept in localStorage so it outlives a page reload.
+const CHECKPOINT_KEY = "diceTherapy.checkpoint";
+export const Checkpoint = {
+  save(state) { savePref(CHECKPOINT_KEY, JSON.stringify(state)); },
+  load() {
+    try {
+      const s = JSON.parse(loadPref(CHECKPOINT_KEY) || "null");
+      return s && s.globals && Array.isArray(s.tracks) ? s : null;
+    } catch (e) { return null; }
+  },
+  get exists() { return !!this.load(); },
+};

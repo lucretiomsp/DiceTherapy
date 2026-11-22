@@ -4,7 +4,8 @@ import { dragDur, effDur, ownerOf } from "../sequencer/timeline.js";
 // Step edits and pattern shifts go straight to the session and redraw one lane; everything that reaches beyond the
 // lanes (mute, reroll, lane length) is handed to `actions`.
 //
-// actions: { toggleMute(k), toggleSolo(k), groupMute(group), groupSolo(group), rerollTrack(k, button), setTrackLen(k, n), setGate(k, v) }
+// actions: { edit(key, fn), toggleMute(k), toggleSolo(k), groupMute(group), groupSolo(group), rerollTrack(k, button), setTrackLen(k, n), setGate(k, v) }
+//   edit runs a change so it can be undone; changes with the same key in a row share one undo step
 export class LaneInput {
   #drag = null;        // pointer press on a step, becomes a duration drag once it moves
   #lastPtr = 0;        // when and where the last pointer tap ended, to drop the click that follows
@@ -32,12 +33,14 @@ export class LaneInput {
     addEventListener("pointercancel", e => { if (this.#drag && e.pointerId === this.#drag.id) this.#drag = null; });
   }
 
+  // edits go through actions.edit, so each can be undone; a drag (or a run of Shift + arrow) on one
+  // note is one undo step
   #toggleStep(k, i) {
-    this.session.toggleStep(k, i);
+    this.actions.edit(null, () => this.session.toggleStep(k, i));
     this.view.updateLane(k);
   }
   #setDur(k, own, d) {
-    if (this.session.setDur(k, own, d)) this.view.updateLane(k);
+    if (this.actions.edit(`dur:${k}:${own}`, () => this.session.setDur(k, own, d))) this.view.updateLane(k);
   }
 
   #onClick = e => {
@@ -49,7 +52,7 @@ export class LaneInput {
     const rr = e.target.closest(".reroll");
     if (rr) { this.actions.rerollTrack(k, rr); return; }
     const sh = e.target.closest("[data-shift]");
-    if (sh && k >= 0) { if (this.session.rotateTrack(k, +sh.dataset.shift)) this.view.updateLane(k); return; }
+    if (sh && k >= 0) { if (this.actions.edit(`shift:${k}`, () => this.session.rotateTrack(k, +sh.dataset.shift))) this.view.updateLane(k); return; }
     // steps: pointers act on pointerup below; a click with detail 0 comes from the keyboard
     const cell = e.target.closest("button.cell");
     if (cell && k >= 0 && e.detail === 0 && !(cell === this.#lastPtrCell && performance.now() - this.#lastPtr < 500)) this.#toggleStep(k, +cell.dataset.i);

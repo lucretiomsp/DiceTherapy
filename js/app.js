@@ -2,12 +2,14 @@ import { AudioEngine } from "./audio/engine.js";
 import { Transport } from "./audio/transport.js";
 import { coypuCode } from "./export/coypu.js";
 import { MidiOutput } from "./midi/midi-output.js";
+import { Checkpoint, History } from "./persistence/history.js";
 import { PatternBank } from "./persistence/pattern-bank.js";
 import { canRestore, restore, restoreGlobals, restoreTracks, snapshot, snapshotGlobals, snapshotTracks } from "./persistence/snapshot.js";
 import { Session } from "./sequencer/session.js";
 import { CodeModal } from "./ui/code-modal.js";
 import { ControlsView } from "./ui/controls-view.js";
 import { DieView } from "./ui/die-view.js";
+import { HeaderView } from "./ui/header-view.js";
 import { restartAnimation } from "./ui/dom.js";
 import { HeroView } from "./ui/hero-view.js";
 import { LaneInput } from "./ui/lane-input.js";
@@ -26,12 +28,15 @@ export class App {
     this.midi = new MidiOutput(this.audio);
     this.transport = new Transport({ session: this.session, audio: this.audio, midi: this.midi });
     this.bank = new PatternBank();
+    this.history = new History();
+    this.hasSave = !!Checkpoint.load();
 
     this.die = new DieView();
     this.hero = new HeroView(this.session);
     this.lanes = new LanesView(this.session);
     this.controls = new ControlsView(this.session);
     this.slots = new SlotsView(this.bank);
+    this.header = new HeaderView();
     this.midiPanel = new MidiPanel(this.midi);
     this.toast = new Toast();
     this.modal = new CodeModal();
@@ -49,6 +54,8 @@ export class App {
     this.controls.sync(); this.controls.setPlaying(false); this.renderAll();
     this.slots.bind({ selectSlot: this.selectSlot, saveSlot: this.saveSlot });
     this.slots.render();
+    this.header.bind({ undo: this.undo, saveTemp: this.saveTemp, reloadTemp: this.reloadTemp });
+    this.#refreshHeader();
 
     this.die.onClick(this.roll);
     this.controls.bind({
@@ -56,7 +63,7 @@ export class App {
       regenerate: this.regenerate,
       copyCoypu: this.copyCoypu,
       setMaster: this.setMaster,
-      setBpm: bpm => { this.session.bpm = bpm; this.controls.showBpm(); this.audio.setDelayTime(this.session.stepDuration); },
+      setBpm: bpm => { this.#edit("bpm", () => { this.session.bpm = bpm; }); this.controls.showBpm(); this.audio.setDelayTime(this.session.stepDuration); },
       setRnd: pct => { this.session.rnd = pct; this.controls.sync(); },
       setMicro: on => { this.session.micro = on; this.controls.sync(); },
     });
@@ -64,17 +71,18 @@ export class App {
       session: this.session,
       view: this.lanes,
       actions: {
+        edit: (key, fn) => this.#edit(key, fn),
         toggleMute: this.toggleMute,
         toggleSolo: this.toggleSolo,
-        groupMute: group => { this.session.toggleGroup(group, "muted"); this.#applyMix(); },
-        groupSolo: group => { this.session.toggleGroup(group, "solo"); this.#applyMix(); },
+        groupMute: group => { this.#edit(null, () => this.session.toggleGroup(group, "muted")); this.#applyMix(); },
+        groupSolo: group => { this.#edit(null, () => this.session.toggleGroup(group, "solo")); this.#applyMix(); },
         rerollTrack: this.rerollTrack,
         setTrackLen: this.setTrackLen,
-        setGate: (k, v) => this.session.setGate(k, v),
+        setGate: (k, v) => this.#edit(`gate:${k}`, () => this.session.setGate(k, v)),
       },
     }).bind();
     this.modal.bind();
-    bindShortcuts({ togglePlay: this.togglePlay, roll: this.roll, regenerate: this.regenerate, closeModal: () => this.modal.close() });
+    bindShortcuts({ togglePlay: this.togglePlay, roll: this.roll, regenerate: this.regenerate, undo: this.undo, closeModal: () => this.modal.close() });
 
     this.transport.on("state", playing => {
       this.controls.setPlaying(playing);
@@ -97,33 +105,33 @@ export class App {
 
   /* ----------------------------- actions ---------------------------- */
   // arrow properties, so they can be handed out as event handlers
-  roll = () => this.die.roll(() => { this.session.roll(); this.renderAll(); });
+  roll = () => this.die.roll(() => { this.#edit(null, () => this.session.roll()); this.renderAll(); });
 
-  regenerate = () => { this.session.regenerate(); this.renderAll(); this.controls.spinRegen(); };
+  regenerate = () => { this.#edit(null, () => this.session.regenerate()); this.renderAll(); this.controls.spinRegen(); };
 
   togglePlay = () => this.transport.toggle();
 
   setMaster = n => {
-    if (!this.session.setMaster(n)) return;
+    if (!this.#edit(null, () => this.session.setMaster(n))) return;
     this.transport.wrap(n);
     this.controls.sync();
     this.renderAll();
   };
 
   setTrackLen = (k, n) => {
-    if (!this.session.setTrackLen(k, n)) return;
+    if (!this.#edit(`len:${k}`, () => this.session.setTrackLen(k, n))) return;
     this.lanes.fillGrid(k);
     if (this.transport.playing) this.lanes.setPlayhead(this.lanes.patternStep);
   };
 
   rerollTrack = (k, button) => {
-    this.session.rerollTrack(k);
+    this.#edit(null, () => this.session.rerollTrack(k));
     this.lanes.fillGrid(k);
     restartAnimation(button, "spin");
   };
 
-  toggleMute = k => { this.session.toggleMute(k); this.#applyMix(); };
-  toggleSolo = k => { this.session.toggleSolo(k); this.#applyMix(); };
+  toggleMute = k => { this.#edit(null, () => this.session.toggleMute(k)); this.#applyMix(); };
+  toggleSolo = k => { this.#edit(null, () => this.session.toggleSolo(k)); this.#applyMix(); };
 
   // after a mute or solo: each synth lane's gain follows whether it is heard, and every lane repaints
   #applyMix() {
@@ -146,7 +154,7 @@ export class App {
 
   saveSlot = () => {
     this.#storeActive();
-    this.toast.show(`Saved to pattern ${this.bank.active + 1}`);
+    this.toast.show(`Stored in pattern ${this.bank.active + 1}`);
   };
 
   // the session's tracks into the active slot, the globals beside them, all to localStorage
@@ -161,14 +169,70 @@ export class App {
   #switchTo(i, fromScheduler = false) {
     const b = this.bank;
     this.#storeActive();
-    if (!(b.has(i) && restoreTracks(this.session, b.get(i)))) b.put(i, snapshotTracks(this.session));
-    b.active = i;
+    this.#edit(null, () => {                                           // undo goes back to the slot you left
+      if (!(b.has(i) && restoreTracks(this.session, b.get(i)))) b.put(i, snapshotTracks(this.session));
+      b.active = i;
+    });
     b.pending = null;
     b.persist();
     this.session.tracks.forEach((_, k) => this.audio.setTrackMuted(k, !this.session.isAudible(k)));
     const redraw = () => { this.lanes.render(); this.slots.render(); };
     if (fromScheduler) requestAnimationFrame(redraw); else redraw();
   }
+
+  /* ------------------- undo, temporary save, reload ------------------ */
+  // A state: the playing slot, the globals and that slot's tracks (plain JSON).
+  #capture() {
+    return { slot: this.bank.active, globals: snapshotGlobals(this.session), tracks: snapshotTracks(this.session) };
+  }
+
+  // every change to the pattern goes through here, so UNDO can take it back
+  #edit(key, fn) {
+    const result = this.history.change(key, () => this.#capture(), fn);
+    this.#refreshHeader();
+    return result;
+  }
+
+  // Put a state back: its slot becomes the playing one (the slot you were on is stored first),
+  // and the slot holds the state from now on.
+  #apply(s) {
+    const b = this.bank;
+    if (s.slot !== b.active) { this.#storeActive(); b.active = s.slot; }
+    b.pending = null;
+    restoreGlobals(this.session, s.globals);
+    restoreTracks(this.session, s.tracks);
+    this.#storeActive();
+    this.transport.wrap(this.session.steps);
+    this.audio.setDelayTime(this.session.stepDuration);
+    this.session.tracks.forEach((_, k) => this.audio.setTrackMuted(k, !this.session.isAudible(k)));
+    this.controls.sync();
+    this.renderAll();
+    this.slots.render();
+    this.#refreshHeader();
+  }
+
+  undo = () => {
+    const s = this.history.pop();
+    if (!s) { this.toast.show("Nothing to undo"); return; }
+    this.#apply(s);
+    this.toast.show("Undone");
+  };
+
+  saveTemp = () => {
+    Checkpoint.save(this.#capture());
+    this.hasSave = true;
+    this.#refreshHeader();
+    this.toast.show("Saved · Reload brings this back");
+  };
+
+  reloadTemp = () => {
+    const s = Checkpoint.load();
+    if (!s) { this.toast.show("Nothing saved yet"); return; }
+    this.#edit(null, () => this.#apply(s));                            // RELOAD can be undone too
+    this.toast.show("Reloaded the saved state");
+  };
+
+  #refreshHeader() { this.header.render({ canUndo: this.history.canUndo, hasSave: this.hasSave }); }
 
   copyCoypu = async () => {
     const txt = coypuCode(this.session);

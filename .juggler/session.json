@@ -120,6 +120,18 @@
     {
       "content": "are the muste drums mute synths ready?",
       "attachments": []
+    },
+    {
+      "content": "now we have to move the play button from where it is to the top right a,so we add three new buttons: save,",
+      "attachments": []
+    },
+    {
+      "content": "sa ve sf",
+      "attachments": []
+    },
+    {
+      "content": "save for temporary svae , reload to load hat temp save and undo, to get to the prvious chnange. how do we save the state? json file?",
+      "attachments": []
     }
   ],
   "metadata": {
@@ -137,7 +149,7 @@
       "ui": {
         "juggler-info-cards-hidden": {
           "hidden": [
-            "usage"
+            "git-status"
           ]
         },
         "juggler-tool-grouping": false
