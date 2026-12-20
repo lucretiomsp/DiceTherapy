@@ -76,8 +76,8 @@ Tests/               unit tests, golden tests against the JS
 | `audio/voices.js`, `audio/drum-voices.js` | `Shared/Kernel/VoiceBank` (DaisySP) |
 | `audio/engine.js` | `Mixer` + AU render block |
 | `midi/midi-output.js` | AU MIDI output (`MIDIOutputEventBlock` or MIDI 2.0 event list block) |
-| `export/coypu.js` | optional later: share sheet "export as Coypu script" |
-| `ui/` | SwiftUI views |
+| `export/coypu.js` | `DiceSequencer/Export/Coypu.swift` (Copy as Coypu, Phase 6) |
+| `ui/` | SwiftUI views (`ios/UI`, Phase 6) |
 
 Facts to keep from the web app:
 - 16 lanes: 8 melody (`roles.js`) + 8 drums (`drums.js`), each **monophonic**.
@@ -179,7 +179,7 @@ Notes from doing it:
   scale). A 128-step roll takes ~16 ms in a debug build.
 - `DTPattern` is already resolved for playback, as `transport.js` `#playStep` does: each lane's own loop
   (`g % len`) and each note cut at the lane's next note. The kernel only reads `grid[lane][step]`.
-- Only writing a `Snapshot` is ported (the tests need it). Restoring it, the pattern bank and undo are Phase 5.
+- Only writing a `Snapshot` is ported (the tests need it). Restoring it, the pattern bank and undo are Phase 5 (done).
 - For Phase 3: Swift sees `DTPattern` through the package module. If the ObjC++ AU also includes `DTPattern.h`
   through the bridging header, Swift may see the struct twice. Keep it out of the bridging header, or
   include it only from `.mm`/`.cpp` files.
@@ -262,23 +262,83 @@ Notes from doing it:
 
 ### Phase 5: Parameters, state and presets
 **Goal:** hosts save and restore everything; automation works where it makes sense.
-- [ ] Parameter tree: master volume, per-lane volume/pan/mute/output mode, tempo division, density
-      controls worth automating. (Scale/root as indexed parameters.)
-- [ ] `fullState`: the Codable `Snapshot` (same fields as web snapshot v2) + mixer settings.
-- [ ] Pattern bank (slots) and undo/redo history, ported from `persistence/`.
-- [ ] Factory presets (`factoryPresets`) and user presets.
-- [ ] Optional: import/export of web snapshots (JSON), so patterns move between web and iOS.
+- [x] Parameter tree: master volume, per-lane volume/pan/mute/output mode. (Tempo division and density: none exist
+      in the web app; scale/root not parameters, see notes.)
+- [x] `fullState`: the Codable `Snapshot` (same fields as web snapshot v2) + pattern bank + checkpoint + mixer settings.
+- [x] Pattern bank (slots) and undo/redo history, ported from `persistence/`.
+- [x] Factory presets (`factoryPresets`) and user presets.
+- [x] Import/export of web snapshots (JSON) through the clipboard. (The web app has no paste/copy UI for them yet.)
+- [ ] On-device check: an AUM / Logic / Cubasis project saved and reopened; host preset menus; automation.
 
 **Done when:** closing and reopening a host project restores the exact pattern, sound and mix.
 
+Notes from doing it:
+- **Automatable: the mix only** (decided with the user). Master volume (address 0), then per lane k at
+  `100 + 4k + field`: Volume (linear 0..2), Pan, Mute, Output (indexed Internal / MIDI / Both, marked expert: saved,
+  not meant for automation). Grouped per lane, identifiers `lane3Gain` etc. Never renumber. Scale and root stay out:
+  changing them re-rolls notes, an edit rather than a knob.
+- **Mute is one thing in two places**: the session's `muted` (saved in the snapshot, undoable, part of slots) and the
+  lane's Mute parameter. The kernel applies the parameter at once (no notes, the same 12 ms fade as `audible`), so host
+  automation is sample-accurate. `UI/SequencerModel.swift` sets the parameter after every session change and polls the
+  parameters at 30 Hz (render-thread automation reaches no observer), muting the session lane without an undo step.
+- **Output mode default is now Internal**, as planned in Phase 4. The test UI's Presets menu sets all lanes at once.
+- **fullState** = AUAudioUnit's dictionary + `diceTherapy.parameters` (every parameter by address, so the mix comes back
+  whatever super stores) + `diceTherapy.document` + `diceTherapy.stateVersion` (1). The document is
+  `SequencerDocument` JSON `{ v: 1, current: <web snapshot v2>, bank: <web bank format: active, globals, slots>,
+  checkpoint }`. Undo history is not saved, as on the web. The Swift side writes the document into the AU after every
+  change (coalesced), so `fullState` never calls into Swift and works from any thread. A state that arrives before
+  the Swift side is ready waits in `documentData`; later ones come through `documentHandler` on the main thread.
+- **Restore is a line-by-line port** (`Model/Restore.swift`), with the web's leniency: v1 documents, fewer lanes,
+  missing fields, notes moved to the nearest pitch when a slot loads under another scale. 21 new golden cases.
+- **Workspace** (`Model/Workspace.swift`) is `app.js`'s slot/undo/checkpoint logic without UI, so `swift test` covers
+  it. Redo is new (the web has undo only). One deliberate difference: picking a slot while playing switches the
+  session at once, and the **kernel holds the new pattern until the next bar line** (`DTPattern.section` +
+  `startOnBar`: a new section waits for absolute 16th % 16 == 0; later patterns of the same section wait with it, so
+  edits made meanwhile cannot start it early; undo, presets and restores are not held). `PatternExchange` grew a 4th
+  slot so the reader can hold a waiting pattern without copying.
+- **Presets**: `DiceTherapyAudioUnit`, a Swift subclass of `DTAudioUnit`, so presets can use the sequencer. 8 factory
+  presets are rolls with fixed seeds and settings (`FactoryPreset.all`): no data files, the same on every device; one
+  replaces the active slot's pattern, undoably, and keeps the mix. User presets are whole states in AUAudioUnit's store.
+- The standalone app saves the AU's fullState to `Application Support/DiceTherapy/state.plist` (a second after a change,
+  and when going to the background) and restores it at launch.
+
 ### Phase 6: UI (SwiftUI)
 **Goal:** the web UI's functions in a touch-first layout.
-- [ ] Views: hero/dice, lanes (16 rows, step grid, playhead), controls, transport, slots, MIDI panel.
-- [ ] Works at AU view sizes (AUM's small windows, Loopy Pro's widgets) and full screen in the app.
-- [ ] Playhead and meters read through atomics/timer, never by blocking the audio thread.
-- [ ] Haptics on the dice roll; Dark Mode; Dynamic Type where it fits.
+- [x] Views: hero/dice, lanes (16 rows, step grid, playhead), controls, transport, slots, MIDI panel (as Output).
+- [x] Works at AU view sizes (AUM's small windows, Loopy Pro's widgets) and full screen in the app. (Compile-checked;
+      see the on-device item.)
+- [x] Playhead read through the atomic `playheadStep` on a 30 Hz timer, never by blocking the audio thread. (No level
+      meters: the web app has none.)
+- [x] Haptics on the dice roll; dark (always, as the web); Dynamic Type where it fits.
+- [x] Copy as Coypu (`export/coypu.js`), moved here from Phase 7: it is one of the web app's functions.
+- [ ] On-device check: the three layouts in the app, AUM and Loopy Pro; touch editing; VoiceOver.
 
 **Done when:** everything the web app does is reachable by touch in AUM and in the standalone app.
+
+Notes from doing it:
+- **One UI, three layouts** (`UI/MainView.swift`, by the size the view gets, not the device): **wide** (≥ 700 pt) is the
+  web's desktop layout, a sidebar (transport, hero, slots, settings, output) beside the scrolling lanes; **compact**
+  (narrower) has a top strip (die, scale, Play, Regenerate, undo keys) and switches between Lanes and Setup;
+  **strip** (< 260 pt high, e.g. Loopy Pro widgets) shows the die, transport and the 16 slots only. The AU accepts every
+  view configuration the host offers (`supportedViewConfigurations`); its preferred size is 480 × 640.
+- **Lanes are Canvases**, one per lane, not ~1000 buttons. `GridLayout` puts the steps in beats of 4, as many beats per
+  row as fit (1, 2, 4 or 8; melody cells at least 26 pt so the note names fit, drums 16 pt), with a wider gap at bar
+  lines: on a phone that is 8 steps per row, as the web's 2-beat rows. The same layout finds the step under a finger.
+- **Touch editing**: a tap switches a step; **touch and hold** (0.25 s) on a note or a held step, then drag, sets the
+  length (`dragDur`, one undo step per note). The web starts a drag on any movement, but inside a ScrollView that would
+  block scrolling; a hold is the iOS way. A quick swipe scrolls. VoiceOver gets one button per step with the web's
+  labels, plus Longer / Shorter actions.
+- **Redraws**: `SequencerModel` publishes each lane as plain values (`LaneInfo`); a `LaneRow` is `Equatable`, so an edit
+  redraws its own lane only. The playhead lives in its own `PlayheadClock`, observed by a thin overlay per lane, so the
+  30 Hz poll never redraws a grid. The mix (volume, pan, output per lane, master) is polled from the AU's parameters at
+  the same rate and published only when it moves, so host automation shows up.
+- **The web's MIDI panel becomes Output**: on iOS the port is chosen by the host (or the app's virtual source), so the
+  panel sets where lanes go (all lanes Voices / MIDI / Both; each lane in its mix popover), explains channels and pitch
+  bend, and holds Presets and the web JSON copy/paste. Port choice and clock out stay in Phase 7.
+- **Look**: `css/tokens.css` colours, square keys, system fonts in condensed heavy (for Archivo) and monospaced (for
+  IBM Plex Mono). Dynamic Type grows text up to 1.4× (and the whole UI caps at xxxLarge) so AU windows stay usable.
+- Removed: the Phase 1 test keyboard and volume view, the Phase 3/5 test controls. Live MIDI input still plays the test
+  tone. Keyboard shortcuts: Space, D, R, ⌘Z, ⇧⌘Z (Redo is new, as in Phase 5).
 
 ### Phase 7: Standalone app polish
 **Goal:** the container app is a complete instrument on its own.
@@ -287,7 +347,7 @@ Notes from doing it:
 - [ ] Port choice (send to a specific destination); MIDI clock out
       (24 ppqn, like the web app) optional.
 - [ ] Optional: Ableton Link for tempo sync between apps.
-- [ ] Optional: export as Coypu script (`export/coypu.js`) via the share sheet.
+- [x] Export as Coypu script (`export/coypu.js`): done in Phase 6 (copied to the clipboard; a share sheet is optional).
 
 **Done when:** the app alone rolls, plays, and sends MIDI to other apps or hardware.
 
@@ -304,8 +364,10 @@ Notes from doing it:
 ---
 
 ## 5. Open questions
-- New pattern on a dice roll: switch on the next step, the next bar, or the end of the loop?
-- Which parameters should be automatable (and which only saved in state)?
+- New pattern on a dice roll: switch on the next step, the next bar, or the end of the loop? (Phase 5: rolls and edits
+  on the next step, a pattern slot switch on the next bar.)
+- ~~Which parameters should be automatable?~~ Phase 5: the mix (volume, pan, mute; output saved but expert). Everything
+  else is saved in state only.
 - Should the AU also accept MIDI input (e.g. transpose by the played key, or trigger a re-roll)?
 - A separate AUv3 **MIDI processor** (`aumi`) later, sharing the same core?
 - Keep the web app and iOS app in sync: shared snapshot format, golden tests run on both.

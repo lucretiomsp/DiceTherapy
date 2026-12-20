@@ -384,6 +384,41 @@ void testMixerAndDemo() {
         CHECK(maxStep <= stepBefore, "mute jumps %f, more than the saw's own edges (%f)", maxStep, stepBefore);
     }
 
+    // The mute parameter fades the same way, and unmuting brings the lane back.
+    {
+        Engine e;
+        auto q = std::make_unique<DTPattern>(*p);
+        std::memset(q->grid, 0, sizeof(q->grid));
+        q->grid[0][0] = DTStep{48, 0.9f, 16, 1, 0};
+        for (int k = 0; k < DT_LANE_COUNT; ++k) q->lanes[k].audible = k == 0;
+        e.publish(*q);
+        e.player->setInternalPlaying(true);
+        float stepBefore = 0, prev = 0;
+        for (int i = 0; i < 60; ++i) {
+            e.render(kBlock);
+            for (int j = 0; j < kBlock; ++j) {
+                if (i >= 40) stepBefore = std::max(stepBefore, std::fabs(e.left[j] - prev));
+                prev = e.left[j];
+            }
+        }
+        e.mixer->setLaneMute(0, true);
+        float maxStep = 0, after = 0;
+        for (int i = 0; i < 40; ++i) {
+            e.render(kBlock);
+            for (int j = 0; j < kBlock; ++j) {
+                maxStep = std::max(maxStep, std::fabs(e.left[j] - prev));
+                prev = e.left[j];
+                if (i >= 30) after = std::max(after, std::fabs(e.left[j]));
+            }
+        }
+        CHECK(after < 1e-3f, "mute parameter: saw still at %f after 160 ms", after);
+        CHECK(maxStep <= stepBefore, "mute parameter jumps %f (saw edges %f)", maxStep, stepBefore);
+        e.mixer->setLaneMute(0, false);
+        float back = 0;
+        for (int i = 0; i < 20; ++i) { e.render(kBlock); for (int j = 0; j < kBlock; ++j) back = std::max(back, std::fabs(e.left[j])); }
+        CHECK(back > 0.05f, "unmuted saw back: %f", back);
+    }
+
     // CPU: the full demo pattern, every lane playing, timed.
     {
         Engine e;

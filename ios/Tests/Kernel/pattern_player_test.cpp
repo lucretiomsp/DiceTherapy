@@ -64,7 +64,11 @@ struct Rig {
     Recorder out;
     int64_t sample = 0;
 
-    Rig() { player->init(kRate, &out); }
+    /// Every lane to Both (the default is Internal): these tests listen to the MIDI out.
+    Rig() {
+        player->init(kRate, &out);
+        for (int k = 0; k < DT_LANE_COUNT; ++k) player->setLaneOutput(k, kLaneOutputBoth);
+    }
 
     void publish(const DTPattern& p) {
         std::memcpy(player->patterns().writeSlot(), &p, sizeof(DTPattern));
@@ -292,6 +296,19 @@ void testMutedLanesAndSilentPattern() {
     CHECK(r.out.of(0x90).empty(), "muted lane sends nothing");
     CHECK(r.out.ons[5] == 0, "muted lane does not play");
 
+    // The mute parameter: on top of `audible`, no voice and no MIDI; unmuted, the lane plays again.
+    Rig m;
+    auto q = emptyPattern(16, 120);
+    for (int g = 0; g < 16; ++g) setNote(*q, 6, g, 55, 1);
+    m.publish(*q);
+    m.player->setLaneMute(6, true);
+    m.player->setInternalPlaying(true);
+    m.run(kStep * 4, 512);
+    CHECK(m.out.of(0x90, 6).empty() && m.out.ons[6] == 0, "mute parameter: nothing plays");
+    m.player->setLaneMute(6, false);
+    m.run(kStep * 4, 512);
+    CHECK(m.out.of(0x90, 6).size() == 4 && m.out.ons[6] == 4, "unmuted: %zu notes", m.out.of(0x90, 6).size());
+
     Rig e;  // never given a pattern: steps == 0
     e.player->setInternalPlaying(true);
     e.run(kStep * 4, 512);
@@ -301,6 +318,12 @@ void testMutedLanesAndSilentPattern() {
 
 void testLaneOutputModes() {
     std::printf("lane output modes: internal / MIDI / both, duration to the voice\n");
+    {
+        PatternPlayer fresh;
+        bool internal = true;
+        for (int k = 0; k < DT_LANE_COUNT; ++k) internal = internal && fresh.laneOutput(k) == kLaneOutputInternal;
+        CHECK(internal, "default output: Internal");
+    }
     Rig r;
     auto p = emptyPattern(16, 120);
     for (int k = 0; k < 3; ++k) setNote(*p, k, 0, 60.5f, 2);
@@ -331,6 +354,90 @@ void testLaneOutputModes() {
     CHECK(s.out.of(0x90, 3).size() == 1 && s.out.of(0x80, 3).size() == 1, "note-off after the switch");
 }
 
+/// One lane playing on every step, in a section.
+std::unique_ptr<DTPattern> lanePattern(int lane, uint32_t section, bool onBar, float bpm = 120) {
+    auto p = emptyPattern(16, bpm);
+    for (int g = 0; g < 16; ++g) setNote(*p, lane, g, 60, 1);
+    p->section = section;
+    p->startOnBar = onBar ? 1 : 0;
+    return p;
+}
+
+void testStartOnBar() {
+    std::printf("start on bar: a new section waits for the bar line, edits wait with it\n");
+    for (uint32_t frames : {64u, 500u, 1024u, 4096u}) {
+        for (float bpm : {97.3f, 120.f, 174.f}) {
+            const double step = kRate * 60.0 / bpm / 4.0;
+            Rig r;
+            r.publish(*lanePattern(3, 1, false, bpm));
+            r.player->setInternalPlaying(true);
+            r.run(int64_t(step * 5), frames);
+            r.publish(*lanePattern(4, 2, true, bpm));                 // slot switch at step ~5
+            r.run(int64_t(step * 3), frames);
+            r.publish(*lanePattern(5, 2, true, bpm));                 // an edit while it waits
+            r.run(int64_t(step * 20), frames);
+            const auto a = r.out.of(0x90, 3), b = r.out.of(0x90, 4), c = r.out.of(0x90, 5);
+            CHECK(b.empty(), "frames %u bpm %.1f: the superseded pattern never plays", frames, bpm);
+            CHECK(!a.empty() && std::llabs(a.back().t - std::llround(15 * step)) <= 1,
+                  "frames %u bpm %.1f: old section plays to step 15 (last at %lld)", frames, bpm, a.empty() ? -1LL : (long long)a.back().t);
+            CHECK(!c.empty() && std::llabs(c.front().t - std::llround(16 * step)) <= 1,
+                  "frames %u bpm %.1f: new section from the bar line (first at %lld, want %lld)", frames, bpm,
+                  c.empty() ? -1LL : (long long)c.front().t, (long long)std::llround(16 * step));
+        }
+    }
+
+    // After the switch, the same section takes over on the next step; an unflagged pattern at once.
+    Rig r;
+    r.publish(*lanePattern(3, 1, false));
+    r.player->setInternalPlaying(true);
+    r.run(kStep * 17, 500);                                            // into the second bar
+    r.publish(*lanePattern(4, 1, true));                               // same section: an edit
+    r.run(kStep * 2, 500);
+    auto on = r.out.of(0x90, 4);
+    CHECK(!on.empty() && on.front().t == 17 * kStep, "same section: next step (%lld)", on.empty() ? -1LL : (long long)(on.front().t / kStep));
+    r.publish(*lanePattern(5, 2, true));                               // waits for step 32 ...
+    r.run(kStep * 2, 500);
+    r.publish(*lanePattern(6, 3, false));                              // ... until an undo replaces it
+    r.run(kStep * 2, 500);
+    CHECK(r.out.of(0x90, 5).empty(), "the waiting pattern was replaced");
+    on = r.out.of(0x90, 6);
+    CHECK(!on.empty() && on.front().t == 21 * kStep, "unflagged: next step (%lld)", on.empty() ? -1LL : (long long)(on.front().t / kStep));
+
+    // Stopped: no bar to wait for.
+    Rig s;
+    s.publish(*lanePattern(3, 1, false));
+    s.player->setInternalPlaying(true);
+    s.run(kStep * 5, 500);
+    s.player->setInternalPlaying(false);
+    s.run(kStep, 500);
+    s.publish(*lanePattern(4, 2, true));
+    s.run(kStep, 500);
+    s.player->setInternalPlaying(true);
+    const int64_t t0 = s.sample;
+    s.run(kStep * 2, 500);
+    on = s.out.of(0x90, 4);
+    CHECK(!on.empty() && on.front().t == t0, "stopped: the new section starts with the transport");
+
+    // On the host's timeline: started mid-bar at beat 5.5 (step 22), the switch lands on step 32 (beat 8).
+    Rig h;
+    h.publish(*lanePattern(3, 1, false));
+    ClockInfo c;
+    c.hasTransport = c.hasTempo = c.hasBeat = true;
+    c.tempo = 120;
+    c.playing = c.changed = true;
+    c.beat = 5.5;
+    const uint32_t F = 256;
+    const double beatsPerBuffer = F * 2.0 / kRate;
+    const int64_t start = h.sample;
+    h.render(F, c);
+    c.changed = false;
+    h.publish(*lanePattern(4, 2, true));
+    for (int i = 0; i < 400; ++i) { c.beat += beatsPerBuffer; h.render(F, c); }
+    on = h.out.of(0x90, 4);
+    CHECK(!on.empty() && on.front().t == start + 10 * kStep, "host: new section on the bar (step %lld from start)",
+          on.empty() ? -1LL : (long long)((on.front().t - start) / kStep));
+}
+
 void testExchange() {
     std::printf("pattern exchange: newest wins, nothing torn\n");
     auto x = std::make_unique<PatternExchange>();
@@ -343,6 +450,26 @@ void testExchange() {
     x->publish();
     CHECK(x->current().steps == 5, "reader keeps its slot until update");
     CHECK(x->update() && x->current().steps == 6, "then takes the next");
+
+    // fetch / waiting / promote: current stays until promoted, a newer one replaces the waiting one
+    for (uint32_t i = 7; i <= 9; ++i) {
+        x->writeSlot()->steps = i;
+        x->publish();
+        CHECK(x->fetch(), "fetched %u", i);
+        CHECK(x->waiting() && x->waiting()->steps == i, "waiting %u", i);
+        CHECK(x->current().steps == 6, "current kept: %u", x->current().steps);
+    }
+    x->promote();
+    CHECK(x->current().steps == 9 && !x->waiting(), "promoted the newest");
+    // slots stay distinct under churn: the writer never writes into current or waiting
+    for (uint32_t i = 10; i < 200; ++i) {
+        x->writeSlot()->steps = i;
+        x->publish();
+        if (i % 3 == 0) x->fetch();
+        if (i % 7 == 0) x->promote();
+        const DTPattern* w = x->waiting();
+        CHECK(x->writeSlot() != &x->current() && x->writeSlot() != w, "writer slot shared at %u", i);
+    }
 }
 
 }  // namespace
@@ -356,6 +483,7 @@ int main() {
     testTempoChangeAndSwap();
     testMutedLanesAndSilentPattern();
     testLaneOutputModes();
+    testStartOnBar();
     if (failures) {
         std::printf("%d failure(s)\n", failures);
         return 1;

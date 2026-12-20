@@ -22,9 +22,10 @@ const { SCALES } = await js("data/scales.js");
 const { buildCtx } = await js("theory/scale-context.js");
 const { harmonyText, chordLabel } = await js("theory/chords.js");
 const { pcName, noteName } = await js("theory/spelling.js");
-const { snapshot } = await js("persistence/snapshot.js");
+const { snapshot, snapshotTracks, restore, restoreTracks, canRestore } = await js("persistence/snapshot.js");
 const { FIRST_DRUM } = await js("sequencer/lanes.js");
 const { coverage, gapAhead, isNote } = await js("sequencer/timeline.js");
+const { coypuCode } = await js("export/coypu.js");
 
 // mulberry32: small, 32-bit integer only, so Swift can reproduce it bit for bit.
 function mulberry32(seed) {
@@ -41,9 +42,15 @@ function mulberry32(seed) {
 const num = x => (typeof x === "number" ? +x.toPrecision(12) : x);
 const deep = v => (Array.isArray(v) ? v.map(deep) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x)])) : num(v));
 
-function apply(session, op) {
+// saved: snapshots kept by "save" for a later "restore" / "restoreTracks" in the same case
+function apply(session, op, saved) {
   const [name, ...a] = op;
+  const copy = x => JSON.parse(JSON.stringify(x));
   switch (name) {
+    case "save": saved[a[0]] = copy(snapshot(session)); return null;
+    case "restore": return restore(session, copy(saved[a[0]]));
+    case "restoreTracks": return restoreTracks(session, copy(saved[a[0]].tracks));
+    case "restoreDoc": return canRestore(a[0]) && restore(session, copy(a[0]));
     case "set": session[a[0]] = a[1]; return null;
     case "ctx": session.ctx = buildCtx(SCALES.find(s => s.key === a[0]), a[1]); return null;
     case "roll": session.roll(); return null;
@@ -95,11 +102,13 @@ function labels(session) {
 function run(c) {
   Math.random = mulberry32(c.seed);
   const session = new Session();
-  const results = c.ops.map(op => apply(session, op));
+  const saved = {};
+  const results = c.ops.map(op => apply(session, op, saved));
   const out = { name: c.name, seed: c.seed, ops: c.ops, results, snapshot: snapshot(session), labels: labels(session) };
   if (c.full) {
     out.pattern = flatten(session);
     out.coverage = session.tracks.map(tr => coverage(tr).owner);
+    out.coypu = coypuCode(session);
   }
   return deep(out);
 }
@@ -129,6 +138,41 @@ const EDITS = [
   ["setMaster", 16], ["setMaster", 128], ["setTrackLen", 7, 3], ["setMaster", 64], ["set", "bpm", 101],
 ];
 for (let s = 1; s <= 12; s++) cases.push({ name: `edits-${s}`, seed: 5000 + s, ops: EDITS, full: true });
+
+// restoring: a whole snapshot back, a slot's tracks under another scale (notes move to the nearest
+// pitch), old and partial documents, documents that must be refused
+const pad = (a, n = 16) => Array.from({ length: n }, (_, i) => a[i % a.length]);
+const V1 = {
+  v: 1, scale: "dorian", rootPc: 2, steps: 32, bpm: 110, rnd: 40, kick: false, harmony: [0, 3],
+  tracks: [
+    { gates: pad([true, false, false, true]), notes: pad([50, null, null, 57]), vel: pad([0.9, 0.5]), gateFrac: 0.6 },
+    { gates: pad([1, 0, 1, 0, 0, 1]), notes: pad([62, null, 64.5, null, null, 69]), gateFrac: 0.33 },
+    { gates: pad([0, 1]), notes: pad([null, 74]), vel: [0.7], muted: true },
+    { gates: pad([1, 0, 0, 0]), notes: pad([81, null, null, null]), solo: 1 },
+  ],
+};
+const PARTIAL = {
+  v: 2, scale: "phrygian", rootPc: 15, steps: 48, bpm: 300, harmony: [9],
+  tracks: [
+    { len: 7, gates: [1, 0, 1, 1, 0, 1, 0], notes: [40, null, 41.2, 43, null, 46, null], dur: [2, 0, 1, 2], gate: 0.47, gateSet: true, src: { kind: "world", name: "tresillo", origin: "Cuba" } },
+    { len: 0, gates: [1, 1, 1], notes: [60, 61, 62], src: "bogus" },
+    { len: 99, gates: [1], notes: [70], vel: [null, 0.3], edited: true },
+    { len: 2, gates: [0, 1], notes: [null, 80] },
+    { len: 5, gates: [1, 0, 1], notes: [48, null, 48], src: { kind: "drum", name: "kick", density: 80 } },
+  ],
+};
+const restoreCases = [
+  ["restore-roundtrip", [["roll"], ["save", "a"], ["roll"], ["setMaster", 64], ["restore", "a"]]],
+  ["restore-tracks-other-scale", [["roll"], ["save", "a"], ["roll"], ["restoreTracks", "a"]]],
+  ["restore-tracks-other-length", [["set", "steps", 64], ["roll"], ["save", "a"], ["roll"], ["setMaster", 16], ["restoreTracks", "a"]]],
+  ["restore-edited", [["roll"], ...EDITS.slice(3, 12), ["save", "a"], ["roll"], ["restore", "a"], ["toggleStep", 2, 1]]],
+  ["restore-v1", [["roll"], ["restoreDoc", V1]]],
+  ["restore-partial", [["roll"], ["restoreDoc", PARTIAL]]],
+  ["restore-refused", [["roll"], ["restoreDoc", { ...PARTIAL, scale: "nope" }], ["restoreDoc", { ...PARTIAL, tracks: PARTIAL.tracks.slice(0, 2) }], ["restoreDoc", { ...PARTIAL, v: 3 }]]],
+];
+restoreCases.forEach(([name, ops], n) => {
+  for (let s = 1; s <= 3; s++) cases.push({ name: `${name}-${s}`, seed: 7000 + 10 * n + s, ops, full: true });
+});
 
 // every scale once, on a root that moves round the circle, to cover spelling and chords
 SCALES.forEach((sc, n) => {

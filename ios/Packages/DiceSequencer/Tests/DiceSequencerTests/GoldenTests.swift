@@ -29,13 +29,13 @@ final class GoldenTests: XCTestCase {
         for c in cases {
             if let problem = try check(c) { failures.append("\(c["name"]!): \(problem)") }
         }
-        XCTAssertEqual(cases.count, 168)
+        XCTAssertEqual(cases.count, 189)
         XCTAssertTrue(failures.isEmpty, "\(failures.count) of \(cases.count) cases differ:\n" + failures.prefix(20).joined(separator: "\n"))
     }
 
     /// The comparison itself must catch a different pattern: another seed fails every kind of case.
     func testCheckDetectsDifferences() throws {
-        for name in ["roll-1", "edits-1", "scale-major"] {
+        for name in ["roll-1", "edits-1", "scale-major", "restore-tracks-other-scale-1", "restore-partial-1"] {
             var c = cases.first { $0["name"] as? String == name }!
             c["seed"] = (c["seed"] as! NSNumber).intValue + 1
             XCTAssertNotNil(try check(c), name)
@@ -45,7 +45,7 @@ final class GoldenTests: XCTestCase {
     func testPatternLayout() {
         XCTAssertEqual(MemoryLayout<DTStep>.size, 12)
         XCTAssertEqual(MemoryLayout<DTLane>.size, 8)
-        XCTAssertEqual(MemoryLayout<DTPattern>.size, 8 + 16 * 8 + 16 * 128 * 12)
+        XCTAssertEqual(MemoryLayout<DTPattern>.size, 16 + 16 * 8 + 16 * 128 * 12)
     }
 
     func testRollSpeed() {
@@ -59,7 +59,8 @@ final class GoldenTests: XCTestCase {
     /// nil when the case matches, else the first difference
     private func check(_ c: [String: Any]) throws -> String? {
         let session = Session(dice: Dice(seed: Int32((c["seed"] as! NSNumber).intValue)))
-        let results = (c["ops"] as! [[Any]]).map { apply(session, $0) }
+        var saved: [String: Snapshot] = [:]
+        let results = (c["ops"] as! [[Any]]).map { apply(session, $0, &saved) }
         if let d = diff(results, c["results"]!, "results") { return d }
 
         let snap = try JSONSerialization.jsonObject(with: JSONEncoder().encode(session.snapshot()!))
@@ -67,14 +68,26 @@ final class GoldenTests: XCTestCase {
         if let d = diff(labels(session), c["labels"]!, "labels") { return d }
         if let golden = c["pattern"], let d = diff(pattern(session), golden, "pattern", tolerance: 1e-5) { return d }
         if let golden = c["coverage"], let d = diff(session.tracks.map { coverage($0).owner }, golden, "coverage") { return d }
+        if let golden = c["coypu"] as? String, coypuCode(session) != golden {
+            return "coypu: got\n\(coypuCode(session) ?? "nil")\nexpected\n\(golden)"
+        }
         return nil
     }
 
-    private func apply(_ s: Session, _ op: [Any]) -> Any {
+    /// saved: snapshots kept by "save" for a later "restore" / "restoreTracks". They go through JSON,
+    /// as the web's do, so writing and reading are tested together.
+    private func apply(_ s: Session, _ op: [Any], _ saved: inout [String: Snapshot]) -> Any {
         let name = op[0] as! String
         func int(_ i: Int) -> Int { (op[i] as! NSNumber).intValue }
         func dbl(_ i: Int) -> Double { (op[i] as! NSNumber).doubleValue }
         switch name {
+        case "save": saved[op[1] as! String] = Snapshot.fromJSON(s.snapshot()!.json())!
+        case "restore": return s.restore(saved[op[1] as! String]!)
+        case "restoreTracks": return s.restoreTracks(saved[op[1] as! String]!.tracks)
+        case "restoreDoc":
+            let data = try! JSONSerialization.data(withJSONObject: op[1])
+            guard let d = Snapshot.fromJSON(data), Session.canRestore(d) else { return false }
+            return s.restore(d)
         case "set":
             switch op[1] as! String {
             case "steps": s.setStepsBeforeRoll(int(2))

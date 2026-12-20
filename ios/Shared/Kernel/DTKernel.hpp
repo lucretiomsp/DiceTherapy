@@ -21,8 +21,18 @@
 
 namespace dt {
 
+/// Parameter addresses: the master gain, then four per lane at kParamLaneBase + lane * kLaneParamCount + field.
+/// Hosts store automation by address: never renumber.
 enum ParameterAddress : AUParameterAddress {
     kParamMasterGain = 0,
+    kParamLaneBase = 100,
+};
+enum LaneParam : AUParameterAddress {
+    kLaneParamGain = 0,     // linear, 0..2
+    kLaneParamPan = 1,      // -1..1
+    kLaneParamMute = 2,     // 0 / 1
+    kLaneParamOutput = 3,   // 0 Internal, 1 MIDI, 2 Both (LaneOutput - 1)
+    kLaneParamCount = 4,
 };
 
 /// Called for every MIDI event the kernel sends out: the sequencer lanes, and live MIDI input passed through.
@@ -57,13 +67,42 @@ public:
         midiOut_.store(fn, std::memory_order_release);
     }
 
+    /// Any thread (atomics): from the parameter tree on the main thread, from render events on the audio thread.
     void setParameter(AUParameterAddress address, AUValue value) {
-        if (address == kParamMasterGain) masterGain_.store(value, std::memory_order_relaxed);
+        if (address == kParamMasterGain) { masterGain_.store(value, std::memory_order_relaxed); return; }
+        int k;
+        AUParameterAddress field;
+        if (!laneParam(address, k, field)) return;
+        switch (field) {
+            case kLaneParamGain: mixer_.setLaneGain(k, value); break;
+            case kLaneParamPan: mixer_.setLanePan(k, value); break;
+            case kLaneParamMute:
+                mixer_.setLaneMute(k, value >= 0.5f);
+                player_.setLaneMute(k, value >= 0.5f);
+                break;
+            case kLaneParamOutput:
+                player_.setLaneOutput(k, uint8_t(std::clamp(int(std::lround(value)), 0, 2) + 1));
+                break;
+            default: break;
+        }
     }
 
     AUValue getParameter(AUParameterAddress address) const {
         if (address == kParamMasterGain) return masterGain_.load(std::memory_order_relaxed);
-        return 0.0f;
+        int k;
+        AUParameterAddress field;
+        if (!laneParam(address, k, field)) return 0.0f;
+        switch (field) {
+            case kLaneParamGain: return mixer_.laneGain(k);
+            case kLaneParamPan: return mixer_.lanePan(k);
+            case kLaneParamMute: return mixer_.laneMute(k) ? 1.0f : 0.0f;
+            case kLaneParamOutput: return AUValue(int(player_.laneOutput(k)) - 1);
+            default: return 0.0f;
+        }
+    }
+
+    static AUParameterAddress laneParamAddress(int lane, LaneParam field) {
+        return kParamLaneBase + AUParameterAddress(lane) * kLaneParamCount + field;
     }
 
     /// Pattern handover, internal transport, playhead, lane output modes: see PatternPlayer.
@@ -116,6 +155,13 @@ private:
 
     void sendMIDI(AUEventSampleTime t, uint8_t cable, const uint8_t* bytes, int length) {
         if (auto fn = midiOut_.load(std::memory_order_acquire)) fn(midiOutContext_, t, cable, bytes, length);
+    }
+
+    static bool laneParam(AUParameterAddress address, int& lane, AUParameterAddress& field) {
+        if (address < kParamLaneBase || address >= kParamLaneBase + DT_LANE_COUNT * kLaneParamCount) return false;
+        lane = int((address - kParamLaneBase) / kLaneParamCount);
+        field = (address - kParamLaneBase) % kLaneParamCount;
+        return true;
     }
 
     static AUAudioFrameCount offsetOf(const AURenderEvent* ev, AUEventSampleTime start,

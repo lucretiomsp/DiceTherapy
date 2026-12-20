@@ -14,7 +14,7 @@ public final class Session {
     /// scale context, see buildCtx; nil until the first roll
     public var ctx: ScaleContext?
     /// pattern length, one of MASTERS
-    public private(set) var steps = 16
+    public internal(set) var steps = 16
     public var bpm = 136.0
     /// % of lanes that get a random rhythm instead of a world rhythm
     public var rnd = 60.0
@@ -66,15 +66,16 @@ public final class Session {
     /// New pattern length: new chords for the new number of bars, lanes that matched the old length
     /// follow it, rhythms stay, notes and durations are picked again for the new chords.
     @discardableResult
+    /// False (nothing changed) before the first roll or restore: there is no scale to pick notes from yet.
     public func setMaster(_ M: Int) -> Bool {
-        guard MASTERS.contains(M), M != steps else { return false }
+        guard let ctx, tracks.count == LANES.count, MASTERS.contains(M), M != steps else { return false }
         let follow = min(steps, MAXL)
         steps = M
         for k in tracks.indices where tracks[k].len == follow { tracks[k].len = min(M, MAXL) }
-        harmony = makeHarmony(ctx!, barsOf(M), dice)
+        harmony = makeHarmony(ctx, barsOf(M), dice)
         for k in 0..<FIRST_DRUM {
             let rf = refs()
-            genNotes(k, &tracks[k], ctx!, harmony, rf, steps, dice)
+            genNotes(k, &tracks[k], ctx, harmony, rf, steps, dice)
         }
         return true
     }
@@ -197,13 +198,13 @@ public final class Session {
     }
 
     /// world rhythms the other lanes of the same kind (melody or drum) already use
-    private func worldUsed(_ k: Int) -> Set<String> {
+    func worldUsed(_ k: Int) -> Set<String> {
         Set(tracks.indices.compactMap { i in i != k && isDrum(i) == isDrum(k) ? tracks[i].src.worldName : nil })
     }
 
     /// A lane keeps its length, its mute and solo, and once you have set it, its gate across rerolls.
     /// Drum lanes only get a new rhythm: every hit is the same note.
-    private func genTrack(_ k: Int, _ used: inout Set<String>) {
+    func genTrack(_ k: Int, _ used: inout Set<String>) {
         let lane = LANES[k], R = lane.def
         let old = tracks.indices.contains(k) ? tracks[k] : nil
         let len = old?.len ?? min(steps, MAXL)

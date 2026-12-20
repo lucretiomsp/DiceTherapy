@@ -1,0 +1,124 @@
+import AudioToolbox
+import DiceSequencer
+import SwiftUI
+import UIKit
+
+/// Pattern settings (controls-view.js): pattern length, tempo (the host's when it has a transport),
+/// rhythm source, microtonal scales, master volume.
+struct ControlsPanel: View {
+    @ObservedObject var model: SequencerModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Text("Pattern len").dtTitle(18)
+                Spacer(minLength: 0)
+                Segmented(options: MASTERS, selection: model.steps, title: { "\($0)" }, pick: { model.setMaster($0) })
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("Pattern length in steps")
+            }
+            if model.followsHost {
+                HStack {
+                    Text("Tempo").dtFont(.key, 13).textCase(.uppercase).tracking(1)
+                    Spacer()
+                    Text("from the host").dtNote(12)
+                }
+            } else {
+                Fader(label: "Tempo", value: "\(Int(model.bpm)) BPM", amount: $model.bpm, range: 70...170)
+            }
+            Fader(label: "Rhythm source", value: "\(Int(model.rnd))% random · \(100 - Int(model.rnd))% world",
+                  amount: $model.rnd, range: 0...100, step: 5)
+            Toggle(isOn: $model.micro) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Microtonal scales").dtFont(.key, 15)
+                    Text("24-TET maqams, Partch JI").dtNote(11)
+                }
+            }
+            .tint(Theme.go)
+            Fader(label: "Master volume", value: "\(Int((model.masterGain * 100).rounded()))%",
+                  amount: Binding(get: { Double(model.masterGain) }, set: { model.setMasterGain(Float($0)) }),
+                  range: 0...1, step: 0.01)
+            Button {
+                guard let code = coypuCode(model.session) else { return }
+                UIPasteboard.general.string = code
+                model.show("Coypu code copied")
+            } label: { Text("Copy as Coypu") }
+            .buttonStyle(TextKeyStyle())
+            .accessibilityHint("Copies the pattern as a Coypu (Pharo) script")
+        }
+    }
+}
+
+/// The iOS side of the web's MIDI panel: where every lane's notes go (built-in voice, MIDI, both),
+/// how MIDI goes out, presets, and the web app's JSON through the clipboard.
+struct OutputPanel: View {
+    @ObservedObject var model: SequencerModel
+    /// where MIDI goes from here: the app's virtual source, or the host's routing
+    let midiDestination: String
+    @State private var naming = false
+    @State private var presetName = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Output").dtTitle(20).accessibilityAddTraits(.isHeader)
+            HStack(spacing: 10) {
+                Text("All lanes").dtFont(.key, 13).textCase(.uppercase).tracking(1)
+                Spacer(minLength: 0)
+                Segmented(options: [DTLaneOutput.internal, .MIDI, .both], selection: model.commonOutput,
+                          title: { $0 == .internal ? "Voices" : $0 == .MIDI ? "MIDI" : "Both" },
+                          pick: { model.setAllOutputs($0) })
+            }
+            if model.commonOutput == nil {
+                Text("Lanes differ: set each one with its mix key.").dtNote(11)
+            }
+            Text("MIDI: \(midiDestination). Every lane on the channel of its number, melodies 1–8, drums 9–16 (each hit C3, MIDI 48). Muted lanes, and lanes left out by a solo, send nothing. Microtones go as pitch bend, range ±2 semitones (set by RPN).")
+                .dtNote(11)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                presetMenu
+                Button {
+                    if let json = model.snapshotJSON() {
+                        UIPasteboard.general.string = json
+                        model.show("Pattern copied as JSON")
+                    }
+                } label: { Text("Copy JSON") }
+                .buttonStyle(TextKeyStyle())
+                .accessibilityHint("Copies the pattern for the web app")
+                Button { model.loadSnapshotJSON(UIPasteboard.general.string ?? "") } label: { Text("Paste JSON") }
+                    .buttonStyle(TextKeyStyle())
+                    .accessibilityHint("Loads a pattern copied from the web app into this slot")
+            }
+        }
+        .alert("Save preset", isPresented: $naming) {
+            TextField("Name", text: $presetName)
+            Button("Save") { model.saveUserPreset(named: presetName.trimmingCharacters(in: .whitespaces)) }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private var presetMenu: some View {
+        Menu {
+            Section("Factory presets") {
+                ForEach(model.factoryPresets, id: \.number) { p in
+                    Button(p.name) { model.loadPreset(p) }
+                }
+            }
+            if !model.userPresets.isEmpty {
+                Section("My presets") {
+                    ForEach(model.userPresets, id: \.number) { p in
+                        Button(p.name) { model.loadPreset(p) }
+                    }
+                }
+                Menu("Delete preset") {
+                    ForEach(model.userPresets, id: \.number) { p in
+                        Button(p.name, role: .destructive) { model.deleteUserPreset(p) }
+                    }
+                }
+            }
+            Button { presetName = ""; naming = true } label: { Label("Save as preset…", systemImage: "square.and.arrow.down") }
+        } label: {
+            Text("Presets")
+        }
+        .buttonStyle(TextKeyStyle())
+    }
+}

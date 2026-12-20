@@ -3,16 +3,18 @@
   "minReader": 5,
   "writtenBy": "v0.8.7",
   "conversationOrder": [
+    "conv_2pfdr04xd",
+    "conv_stdi0naz2",
+    "conv_sn15d0yek",
     "conv_l2egyzwld",
     "conv_eex8xjhsu",
     "conv_362r9yql6",
     "conv_x9hpfdoe0",
     "conv_kg0a1ke7r",
     "conv_urr8f577p",
-    "conv_2pfdr04xd",
     "conv_cp613ivef"
   ],
-  "activeConversationId": "conv_l2egyzwld",
+  "activeConversationId": "conv_2pfdr04xd",
   "messageHistory": [
     {
       "content": "we must clean up this mess. everything lives inside html. we need separate files for html and css and js. js probably many file. act as a senior developer with knowledge of Design Patterns",
@@ -245,6 +247,34 @@
     {
       "content": "when will I gt the UI ? which phase?",
       "attachments": []
+    },
+    {
+      "content": "let's go phase 5",
+      "attachments": []
+    },
+    {
+      "content": "lets go phase 6",
+      "attachments": []
+    },
+    {
+      "content": "Thread 1: Fatal error: Unexpectedly found nil while unwrapping an Optional value :   @discardableResult\n    public func setMaster(_ M: Int) -\u003e Bool {\n        guard MASTERS.contains(M), M != steps else { return false }\n        let follow = min(steps, MAXL)\n        steps = M\n        for k in tracks.indices where tracks[k].len == follow { tracks[k].len = min(M, MAXL) }\n        harmony = makeHarmony(ctx!, barsOf(M), dice)\n        for k in 0..\u003cFIRST_DRUM {\n            let rf = refs()\n            genNotes(k, \u0026tracks[k], ctx!, harmony, rf, steps, dice)\n        }\n        return true",
+      "attachments": []
+    },
+    {
+      "content": "stuck in loading page",
+      "attachments": []
+    },
+    {
+      "content": "build but simulator doesn open",
+      "attachments": []
+    },
+    {
+      "content": "now working",
+      "attachments": []
+    },
+    {
+      "content": "is working . what happens when I rotate screen? should we go for an horizontal honly or what?",
+      "attachments": []
     }
   ],
   "metadata": {
@@ -252,10 +282,10 @@
   },
   "windowStates": {
     "main": {
-      "x": 0,
-      "y": 0,
-      "width": 1435,
-      "height": 800,
+      "x": 80,
+      "y": 50,
+      "width": 1279,
+      "height": 799,
       "hasPos": true,
       "maximised": true,
       "fullscreen": false,
@@ -264,6 +294,9 @@
         "displays": "37D8832A-2D66-02CA-B9F7-8F30A301B230@0,0,1280x800"
       },
       "ui": {
+        "juggler-column-width": [
+          44.86111111111111
+        ],
         "juggler-info-cards-hidden": {
           "hidden": [
             "git-status"

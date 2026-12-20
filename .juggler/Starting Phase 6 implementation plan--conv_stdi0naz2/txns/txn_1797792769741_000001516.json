@@ -1,0 +1,1 @@
+{"duration":694,"id":"txn_1797792769741_000001516","modelConfig":{"model":"opus","provider":"claudecode"},"output":{"error":"LLM error: You've hit your 5-hour limit · resets 10:10pm (Europe/Rome) · out of usage credits"},"stopReason":"error","timestamp":"2026-12-20T19:52:49+01:00"}

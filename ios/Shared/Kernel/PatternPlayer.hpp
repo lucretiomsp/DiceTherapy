@@ -87,10 +87,14 @@ public:
     }
     uint8_t laneOutput(int k) const { return laneOutput_[k].load(std::memory_order_relaxed); }
 
+    /// The mute parameter: a muted lane starts no notes (on top of the pattern's `audible`).
+    void setLaneMute(int k, bool m) { if (k >= 0 && k < DT_LANE_COUNT) laneMute_[k].store(m, std::memory_order_relaxed); }
+    bool laneMute(int k) const { return laneMute_[k].load(std::memory_order_relaxed); }
+
     // --- Not real-time ---------------------------------------------------------------------------
 
     PatternPlayer() {
-        for (auto& m : laneOutput_) m.store(kLaneOutputBoth, std::memory_order_relaxed);
+        for (auto& m : laneOutput_) m.store(kLaneOutputInternal, std::memory_order_relaxed);
     }
 
     void init(double sampleRate, PlayerOutput* out) {
@@ -190,6 +194,7 @@ public:
 
 private:
     static constexpr int kMaxCrossings = 64;
+    static constexpr int64_t kBarSteps = 16;              // a 4/4 bar in 16ths
     static constexpr double kJumpTolerance = 1.0 / 64.0;  // beats; more than this is a locate
 
     struct Pending {
@@ -199,8 +204,18 @@ private:
         int64_t off = 0;   // absolute sample time of the note-off
     };
 
+    /// A new pattern starts on the next step; a new section flagged startOnBar waits for the bar line.
+    void takeNewPattern(int64_t s) {
+        patterns_.fetch();
+        const DTPattern* w = patterns_.waiting();
+        if (!w) return;
+        const DTPattern& cur = patterns_.current();
+        const bool hold = w->startOnBar && w->section != cur.section && cur.steps != 0 && s % kBarSteps != 0;
+        if (!hold) patterns_.promote();
+    }
+
     void playStep(int64_t s, int64_t t) {
-        patterns_.update();  // a new pattern starts on the next step
+        takeNewPattern(s);
         const DTPattern& p = patterns_.current();
         if (p.steps == 0) { playhead_.store(-1, std::memory_order_relaxed); return; }
         const int64_t M = std::min<int64_t>(p.steps, DT_MAX_PATTERN_STEPS);
@@ -212,7 +227,7 @@ private:
         for (int k = 0; k < DT_LANE_COUNT; ++k) {
             const DTLane& lane = p.lanes[k];
             const DTStep& st = p.grid[k][g];
-            if (!st.on || !lane.audible) continue;
+            if (!st.on || !lane.audible || laneMute(k)) continue;
             if (pending_[k].active) noteOff(k, t);  // a tempo change can overlap notes: cut the old one
 
             const float m = st.note;
@@ -301,6 +316,7 @@ private:
     int bend_[DT_LANE_COUNT] = {};
 
     std::atomic<uint8_t> laneOutput_[DT_LANE_COUNT];
+    std::atomic<bool> laneMute_[DT_LANE_COUNT] = {};
     std::atomic<bool> internalPlaying_{false};
     std::atomic<int> playhead_{-1};
     std::atomic<bool> followsHost_{false};

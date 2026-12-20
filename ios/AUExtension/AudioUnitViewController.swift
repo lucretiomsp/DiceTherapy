@@ -4,14 +4,12 @@ import SwiftUI
 /// Principal class of the extension: the host asks it for the audio unit and for its view.
 public class AudioUnitViewController: AUViewController, AUAudioUnitFactory {
     private var audioUnit: AUAudioUnit?
-    private let model = TestToneModel()
     private let sequencer = SequencerModel()
 
     public func createAudioUnit(with componentDescription: AudioComponentDescription) throws -> AUAudioUnit {
-        let au = try DTAudioUnit(componentDescription: componentDescription, options: [])
+        let au = try DiceTherapyAudioUnit(componentDescription: componentDescription, options: [])
         audioUnit = au
         DispatchQueue.main.async { [weak self] in
-            self?.model.connect(to: au)
             self?.sequencer.connect(to: au)
         }
         return au
@@ -19,13 +17,11 @@ public class AudioUnitViewController: AUViewController, AUAudioUnitFactory {
 
     public override func viewDidLoad() {
         super.viewDidLoad()
-        let root = ScrollView {
-            VStack(spacing: 8) {
-                TestToneView(model: model)
-                SequencerView(model: sequencer)
-            }
-        }
+        let root = MainView(model: sequencer,
+                            midiDestination: "the host routes “DiceTherapy Out” (in AUM: the MIDI routing matrix)")
         let host = UIHostingController(rootView: root)
+        host.view.backgroundColor = .black
+        view.backgroundColor = .black
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(host.view)
@@ -36,6 +32,7 @@ public class AudioUnitViewController: AUViewController, AUAudioUnitFactory {
             host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         host.didMove(toParent: self)
-        preferredContentSize = CGSize(width: 400, height: 360)
+        // compact layout by default; the view adapts to whatever size the host gives it
+        preferredContentSize = CGSize(width: 480, height: 640)
     }
 }

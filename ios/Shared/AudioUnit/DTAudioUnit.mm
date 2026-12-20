@@ -7,7 +7,14 @@
 
 #include "DTKernel.hpp"
 
-static_assert(AUParameterAddress(DTParameterAddressMasterGain) == AUParameterAddress(dt::kParamMasterGain), "parameter addresses must match");
+static_assert(AUParameterAddress(DTParameterAddressMasterGain) == AUParameterAddress(dt::kParamMasterGain) &&
+              AUParameterAddress(DTParameterAddressLaneBase) == AUParameterAddress(dt::kParamLaneBase) &&
+              AUParameterAddress(DTLaneParameterCount) == AUParameterAddress(dt::kLaneParamCount) &&
+              AUParameterAddress(DTLaneParameterGain) == AUParameterAddress(dt::kLaneParamGain) &&
+              AUParameterAddress(DTLaneParameterPan) == AUParameterAddress(dt::kLaneParamPan) &&
+              AUParameterAddress(DTLaneParameterMute) == AUParameterAddress(dt::kLaneParamMute) &&
+              AUParameterAddress(DTLaneParameterOutput) == AUParameterAddress(dt::kLaneParamOutput),
+              "parameter addresses must match");
 static_assert(int(DTLaneOutputInternal) == int(dt::kLaneOutputInternal) && int(DTLaneOutputMIDI) == int(dt::kLaneOutputMIDI) &&
               int(DTLaneOutputBoth) == int(dt::kLaneOutputBoth), "lane output modes must match");
 
@@ -67,6 +74,29 @@ struct HostClockBlocks {
     }
 };
 
+NSString* const kStateDocumentKey = @"diceTherapy.document";
+NSString* const kStateParametersKey = @"diceTherapy.parameters";
+NSString* const kStateVersionKey = @"diceTherapy.stateVersion";
+const NSInteger kStateVersion = 1;
+
+/// Lane names for the parameter groups (ROLE and DRUMS in the sequencer).
+NSString* const kLaneNames[DT_LANE_COUNT] = {
+    @"Saw", @"Square", @"Tri", @"Bell", @"Acid", @"Pluck", @"Pad", @"Organ",
+    @"Kick", @"Snare", @"Tom", @"Rim", @"Clap", @"Closed Hats", @"Open Hats", @"Rides",
+};
+
+const AudioUnitParameterOptions kRW = kAudioUnitParameterFlag_IsReadable | kAudioUnitParameterFlag_IsWritable;
+
+AUParameter* makeParameter(NSString* identifier, NSString* name, AUParameterAddress address, AUValue min, AUValue max,
+                           AudioUnitParameterUnit unit, AudioUnitParameterOptions flags, AUValue value,
+                           NSArray<NSString*>* _Nullable valueStrings = nil) {
+    AUParameter* p = [AUParameterTree createParameterWithIdentifier:identifier name:name address:address min:min max:max
+                                                               unit:unit unitName:nil flags:flags
+                                                       valueStrings:valueStrings dependentParameters:nil];
+    p.value = value;
+    return p;
+}
+
 double hostTicksPerSecond() {
     mach_timebase_info_data_t tb;
     mach_timebase_info(&tb);
@@ -101,21 +131,32 @@ double hostTicksPerSecond() {
     return self;
 }
 
+/// Master volume, then a group per lane: volume, pan, mute, output. Initial values are the kernel's defaults.
 - (void)setUpParameterTree {
-    AUParameter* gain = [AUParameterTree createParameterWithIdentifier:@"masterGain"
-                                                                  name:@"Master Volume"
-                                                               address:DTParameterAddressMasterGain
-                                                                   min:0
-                                                                   max:1
-                                                                  unit:kAudioUnitParameterUnit_LinearGain
-                                                              unitName:nil
-                                                                 flags:kAudioUnitParameterFlag_IsReadable |
-                                                                       kAudioUnitParameterFlag_IsWritable |
-                                                                       kAudioUnitParameterFlag_CanRamp
-                                                          valueStrings:nil
-                                                   dependentParameters:nil];
-    gain.value = 0.8f;
-    self.parameterTree = [AUParameterTree createTreeWithChildren:@[ gain ]];
+    NSMutableArray<AUParameterNode*>* children = [NSMutableArray array];
+    [children addObject:makeParameter(@"masterGain", @"Master Volume", DTParameterAddressMasterGain, 0, 1,
+                                      kAudioUnitParameterUnit_LinearGain, kRW | kAudioUnitParameterFlag_CanRamp, 0.8f)];
+    for (int k = 0; k < DT_LANE_COUNT; ++k) {
+        NSString* name = kLaneNames[k];
+        NSString* lane = [NSString stringWithFormat:@"lane%d", k];
+        auto address = [k](DTLaneParameter field) { return DTLaneParameterAddress(k, field); };
+        NSArray<AUParameterNode*>* params = @[
+            makeParameter([lane stringByAppendingString:@"Gain"], [name stringByAppendingString:@" Volume"],
+                          address(DTLaneParameterGain), 0, 2, kAudioUnitParameterUnit_LinearGain,
+                          kRW | kAudioUnitParameterFlag_CanRamp, 1.0f),
+            makeParameter([lane stringByAppendingString:@"Pan"], [name stringByAppendingString:@" Pan"],
+                          address(DTLaneParameterPan), -1, 1, kAudioUnitParameterUnit_Pan,
+                          kRW | kAudioUnitParameterFlag_CanRamp, dt::Mixer::kMix[k].pan),
+            makeParameter([lane stringByAppendingString:@"Mute"], [name stringByAppendingString:@" Mute"],
+                          address(DTLaneParameterMute), 0, 1, kAudioUnitParameterUnit_Boolean, kRW, 0),
+            makeParameter([lane stringByAppendingString:@"Output"], [name stringByAppendingString:@" Output"],
+                          address(DTLaneParameterOutput), 0, 2, kAudioUnitParameterUnit_Indexed,
+                          kRW | kAudioUnitParameterFlag_ValuesHaveStrings | kAudioUnitParameterFlag_ExpertMode, 0,
+                          @[ @"Internal", @"MIDI", @"Both" ]),
+        ];
+        [children addObject:[AUParameterTree createGroupWithIdentifier:lane name:name children:params]];
+    }
+    self.parameterTree = [AUParameterTree createTreeWithChildren:children];
 
     dt::DTKernel* kernel = &_kernel;
     self.parameterTree.implementorValueObserver = ^(AUParameter* param, AUValue value) {
@@ -145,16 +186,62 @@ double hostTicksPerSecond() {
 
 static bool validLane(NSInteger lane) { return lane >= 0 && lane < DT_LANE_COUNT; }
 
+- (nullable AUParameter*)parameterForLane:(NSInteger)lane field:(DTLaneParameter)field {
+    if (!validLane(lane) || field >= DTLaneParameterCount) return nil;
+    return [self.parameterTree parameterWithAddress:DTLaneParameterAddress(lane, field)];
+}
+
 - (DTLaneOutput)outputForLane:(NSInteger)lane {
-    return validLane(lane) ? DTLaneOutput(_kernel.player().laneOutput(int(lane))) : DTLaneOutputBoth;
+    AUParameter* p = [self parameterForLane:lane field:DTLaneParameterOutput];
+    return p ? DTLaneOutput(std::lround(p.value) + 1) : DTLaneOutputInternal;
 }
 - (void)setOutput:(DTLaneOutput)output forLane:(NSInteger)lane {
-    if (validLane(lane)) _kernel.player().setLaneOutput(int(lane), uint8_t(output));
+    [self parameterForLane:lane field:DTLaneParameterOutput].value = AUValue(std::clamp(int(output), 1, 3) - 1);
 }
-- (float)gainForLane:(NSInteger)lane { return validLane(lane) ? _kernel.mixer().laneGain(int(lane)) : 0; }
-- (void)setGain:(float)gain forLane:(NSInteger)lane { _kernel.mixer().setLaneGain(int(lane), gain); }
-- (float)panForLane:(NSInteger)lane { return validLane(lane) ? _kernel.mixer().lanePan(int(lane)) : 0; }
-- (void)setPan:(float)pan forLane:(NSInteger)lane { _kernel.mixer().setLanePan(int(lane), pan); }
+- (float)gainForLane:(NSInteger)lane { return [self parameterForLane:lane field:DTLaneParameterGain].value; }
+- (void)setGain:(float)gain forLane:(NSInteger)lane { [self parameterForLane:lane field:DTLaneParameterGain].value = gain; }
+- (float)panForLane:(NSInteger)lane { return [self parameterForLane:lane field:DTLaneParameterPan].value; }
+- (void)setPan:(float)pan forLane:(NSInteger)lane { [self parameterForLane:lane field:DTLaneParameterPan].value = pan; }
+
+#pragma mark - State
+
+/// super's state, plus every parameter by address (so the mix comes back whatever super stores) and the
+/// sequencer document.
+- (NSDictionary<NSString*, id>*)fullState {
+    NSMutableDictionary<NSString*, id>* state = [[super fullState] mutableCopy] ?: [NSMutableDictionary dictionary];
+    NSMutableDictionary<NSString*, NSNumber*>* params = [NSMutableDictionary dictionary];
+    for (AUParameter* p in self.parameterTree.allParameters) params[[NSString stringWithFormat:@"%llu", p.address]] = @(p.value);
+    state[kStateParametersKey] = params;
+    state[kStateVersionKey] = @(kStateVersion);
+    if (NSData* doc = self.documentData) state[kStateDocumentKey] = doc;
+    return state;
+}
+
+- (void)setFullState:(NSDictionary<NSString*, id>*)fullState {
+    [super setFullState:fullState];
+    NSDictionary* params = fullState[kStateParametersKey];
+    if ([params isKindOfClass:NSDictionary.class]) {
+        for (id key in params) {
+            NSNumber* value = params[key];
+            if (![key isKindOfClass:NSString.class] || ![value isKindOfClass:NSNumber.class]) continue;
+            AUParameter* p = [self.parameterTree parameterWithAddress:AUParameterAddress([key longLongValue])];
+            if (p) p.value = std::clamp(value.floatValue, p.minValue, p.maxValue);
+        }
+    }
+    NSData* doc = fullState[kStateDocumentKey];
+    if ([doc isKindOfClass:NSData.class]) {
+        self.documentData = doc;
+        [self deliverDocument:doc change:DTDocumentChangeRestore];
+    }
+}
+
+- (void)deliverDocument:(NSData*)data change:(DTDocumentChange)change {
+    __weak DTAudioUnit* weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        DTAudioUnit* unit = weakSelf;
+        if (unit.documentHandler) unit.documentHandler(change, data);
+    });
+}
 
 #pragma mark - Busses and capabilities
 

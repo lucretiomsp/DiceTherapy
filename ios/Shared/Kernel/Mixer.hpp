@@ -9,7 +9,7 @@
 // Safari's, adds makeup gain: 0.6 x the gain it takes off a full-scale signal. The soft clip is linear
 // up to 0.8 and never goes past 1. (No reverb: see the licence note in docs/ios-auv3-plan.md.)
 //
-// Lane gain and pan can be set from any thread (atomics). Everything else is the audio thread's.
+// Lane gain, pan and mute can be set from any thread (atomics). Everything else is the audio thread's.
 // Buffers are allocated in init() (not real-time).
 #pragma once
 
@@ -74,6 +74,9 @@ public:
     // --- Any thread ------------------------------------------------------------------------------
 
     void setLaneGain(int k, float g) { if (k >= 0 && k < DT_LANE_COUNT) gain_[k].store(std::max(0.0f, g), std::memory_order_relaxed); }
+    /// The mute parameter: on top of the pattern's `audible`, faded like it.
+    void setLaneMute(int k, bool m) { if (k >= 0 && k < DT_LANE_COUNT) mute_[k].store(m, std::memory_order_relaxed); }
+    bool laneMute(int k) const { return mute_[k].load(std::memory_order_relaxed); }
     void setLanePan(int k, float p) { if (k >= 0 && k < DT_LANE_COUNT) pan_[k].store(std::clamp(p, -1.0f, 1.0f), std::memory_order_relaxed); }
     float laneGain(int k) const { return gain_[k].load(std::memory_order_relaxed); }
     float lanePan(int k) const { return pan_[k].load(std::memory_order_relaxed); }
@@ -102,7 +105,8 @@ public:
         std::fill_n(send_.data(), n, 0.0f);
 
         for (int k = 0; k < DT_LANE_COUNT; ++k) {
-            const float target = lanes[k].audible ? gain_[k].load(std::memory_order_relaxed) : 0.0f;
+            const bool heard = lanes[k].audible && !mute_[k].load(std::memory_order_relaxed);
+            const float target = heard ? gain_[k].load(std::memory_order_relaxed) : 0.0f;
             if (!bank.render(k, lane_.data(), n)) { laneGain_[k] = target; continue; }
             // StereoPannerNode, mono in: equal power
             const float x = (pan_[k].load(std::memory_order_relaxed) + 1.0f) * 0.25f * float(M_PI);
@@ -187,6 +191,7 @@ private:
     float sr_ = 44100.0f;
     std::atomic<float> gain_[DT_LANE_COUNT];
     std::atomic<float> pan_[DT_LANE_COUNT];
+    std::atomic<bool> mute_[DT_LANE_COUNT] = {};
     float laneGain_[DT_LANE_COUNT] = {};
     float laneCoef_ = 0.0f;
     float master_ = -1.0f, masterCoef_ = 0.0f;

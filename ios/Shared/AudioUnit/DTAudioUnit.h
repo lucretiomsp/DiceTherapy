@@ -7,15 +7,36 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// Parameter addresses: the master gain, then four per lane (DTLaneParameterAddress). Hosts store
+/// automation by address: never renumber.
 typedef NS_ENUM(AUParameterAddress, DTParameterAddress) {
     DTParameterAddressMasterGain = 0,
+    DTParameterAddressLaneBase = 100,
 };
+
+typedef NS_ENUM(AUParameterAddress, DTLaneParameter) {
+    DTLaneParameterGain = 0,     // linear, 0..2, default 1
+    DTLaneParameterPan = 1,      // -1 left .. 1 right, default: the web app's mix
+    DTLaneParameterMute = 2,     // 0 / 1; mirrors the pattern's mute (the session's `muted`)
+    DTLaneParameterOutput = 3,   // indexed: 0 Internal, 1 MIDI, 2 Both (= DTLaneOutput - 1); saved, not for automation
+    DTLaneParameterCount = 4,
+};
+
+static inline AUParameterAddress DTLaneParameterAddress(NSInteger lane, DTLaneParameter field) {
+    return DTParameterAddressLaneBase + (AUParameterAddress)lane * DTLaneParameterCount + field;
+}
 
 /// Where a lane's notes go: its built-in voice, MIDI out (channel = lane + 1), or both.
 typedef NS_ENUM(NSInteger, DTLaneOutput) {
     DTLaneOutputInternal = 1,
     DTLaneOutputMIDI = 2,
     DTLaneOutputBoth = 3,
+};
+
+/// How a sequencer document reaches the Swift side (see documentHandler).
+typedef NS_ENUM(NSInteger, DTDocumentChange) {
+    DTDocumentChangeRestore = 0,      // a whole SequencerDocument (host project, user preset): start from it
+    DTDocumentChangeLoadPattern = 1,  // a Snapshot (factory preset): load it into the active slot, undoably
 };
 
 /// MIDI output stamped with host time (mach_absolute_time ticks) instead of sample time; 0 means "now".
@@ -38,14 +59,31 @@ typedef void (^DTHostTimeMIDIOutputBlock)(uint64_t hostTime, uint8_t cable, NSIn
 /// The pattern step heard now, -1 when stopped. Cheap: poll it from a timer.
 @property (nonatomic, readonly) NSInteger playheadStep;
 
-/// Lanes 0..15 (8 melody, then 8 drums). Safe from the main thread at any time; not yet saved in the
-/// AU state (Phase 5 makes them parameters).
+/// Lane k's parameter (k in 0..15: 8 melody, then 8 drums), or nil.
+- (nullable AUParameter*)parameterForLane:(NSInteger)lane field:(DTLaneParameter)field;
+
+/// Shortcuts to the lane parameters (they set the parameter's value, so observers hear of it).
+/// Main thread.
 - (DTLaneOutput)outputForLane:(NSInteger)lane;
-- (void)setOutput:(DTLaneOutput)output forLane:(NSInteger)lane;   // default: Both
+- (void)setOutput:(DTLaneOutput)output forLane:(NSInteger)lane;   // default: Internal
 - (float)gainForLane:(NSInteger)lane;
-- (void)setGain:(float)gain forLane:(NSInteger)lane;              // linear, default 1
+- (void)setGain:(float)gain forLane:(NSInteger)lane;
 - (float)panForLane:(NSInteger)lane;
-- (void)setPan:(float)pan forLane:(NSInteger)lane;                // -1 left .. 1 right, default: the web app's mix
+- (void)setPan:(float)pan forLane:(NSInteger)lane;
+
+#pragma mark State
+
+/// The sequencer document (SequencerDocument JSON) saved in fullState, beside the parameter values.
+/// The Swift side keeps it up to date after every change, so fullState never calls into Swift and works
+/// from any thread. nil until the Swift side sets it, or a host restores a state.
+@property (atomic, copy, nullable) NSData* documentData;
+
+/// Called on the main thread when a document arrives from a host (fullState) or a preset. Set by the
+/// Swift side when it is ready; a state that arrives before that waits in documentData.
+@property (nonatomic, copy, nullable) void (^documentHandler)(DTDocumentChange change, NSData* data);
+
+/// Hands data to documentHandler on the main thread (later, even from the main thread). Any thread.
+- (void)deliverDocument:(NSData*)data change:(DTDocumentChange)change;
 
 /// Set by a host that wants MIDI output in host time (the standalone app). Set before render resources are
 /// allocated. When set, it is used instead of MIDIOutputEventBlock.

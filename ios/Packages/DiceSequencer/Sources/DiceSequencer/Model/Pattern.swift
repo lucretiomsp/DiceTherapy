@@ -6,10 +6,13 @@
 
 extension Session {
     /// Writes the pattern into p (for a preallocated buffer). Runs off the audio thread.
-    public func writePattern(into p: UnsafeMutablePointer<DTPattern>) {
+    /// section / startOnBar: see DTPattern.h (a pattern slot switch waits for the bar line).
+    public func writePattern(into p: UnsafeMutablePointer<DTPattern>, section: UInt32 = 0, startOnBar: Bool = false) {
         let M = steps
         p.pointee.steps = UInt32(M)
         p.pointee.bpm = Float(bpm)
+        p.pointee.section = section
+        p.pointee.startOnBar = startOnBar ? 1 : 0
         let anySolo = anySolo
         for k in 0..<Int(DT_LANE_COUNT) {
             let lane = DTPatternLane(p, Int32(k))!
@@ -30,9 +33,9 @@ extension Session {
         }
     }
 
-    public func makePattern() -> DTPattern {
+    public func makePattern(section: UInt32 = 0, startOnBar: Bool = false) -> DTPattern {
         var p = DTPattern()
-        withUnsafeMutablePointer(to: &p) { writePattern(into: $0) }
+        withUnsafeMutablePointer(to: &p) { writePattern(into: $0, section: section, startOnBar: startOnBar) }
         return p
     }
 }

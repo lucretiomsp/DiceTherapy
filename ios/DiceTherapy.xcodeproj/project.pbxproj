@@ -7,25 +7,47 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0156DC6D14D03C7C3C412A59 /* SequencerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6676494ABE73E089594E71C /* SequencerModel.swift */; };
 		07750C51B9D21CA13C64A83D /* AudioUnitInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17421A8BEFB558969930917 /* AudioUnitInfo.swift */; };
+		0C72EAEE0A1A1AB8BCA1886E /* DieButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C818C5E00F37414B99BA5EA2 /* DieButton.swift */; };
 		0F8BA858B65C77942AD21B22 /* adsr.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A13232E66F17B9D506A770A5 /* adsr.cpp */; };
 		119D5057CD7ABA4F1CEAD9EC /* DiceSequencer in Frameworks */ = {isa = PBXBuildFile; productRef = 37C1440C38DA7ED1C5BE89E7 /* DiceSequencer */; };
-		23F8B2393BBF61EA20F12F15 /* SequencerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEFB9080299DD347F044B2F3 /* SequencerView.swift */; };
+		140ED8FB863F4CA30737972D /* SequencerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6676494ABE73E089594E71C /* SequencerModel.swift */; };
+		1725EEDE0E07C76FCED46124 /* HeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50ECC201C8028D2EB052E81E /* HeroView.swift */; };
+		1EE53A9D7AC593F97B313413 /* LanesPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E0D91F61F49B711B791A777 /* LanesPane.swift */; };
+		24E4CA863C67E1FA49B562C4 /* LaneRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB76DF137E9094DE4363CC0A /* LaneRow.swift */; };
 		2C839BA857E93B924372F224 /* AudioUnitViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8392F0F7AEBD816BAFDB03F1 /* AudioUnitViewController.swift */; };
+		3D67C5F98145D03899F24E69 /* DieButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C818C5E00F37414B99BA5EA2 /* DieButton.swift */; };
 		3DA276EB7114BC95FD8AFA33 /* AudioUnitInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17421A8BEFB558969930917 /* AudioUnitInfo.swift */; };
-		55D4DF942D2A7C0950651489 /* TestToneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 982C79F95C5FC0E1D1F6DD88 /* TestToneView.swift */; };
+		52059EA291773D300AD1F3B5 /* ControlsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE5EFA472CA8624A18853307 /* ControlsPanel.swift */; };
 		609D1E11132ED1BD59D5B225 /* oscillator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 17FE874178275FC3D3EA6D72 /* oscillator.cpp */; };
 		60AD3728A9E9C793BC5EBE28 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE12F18A66F129790AEB2D61 /* ContentView.swift */; };
+		6FB20554CB1D70958859DB21 /* LaneGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4955F97EE078E8397584261 /* LaneGrid.swift */; };
+		764BC0C01617807E6D271014 /* TopBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD5E549CB9F31D97D7B028B /* TopBar.swift */; };
+		7766BB1D779A380AC30FD6C9 /* LaneGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4955F97EE078E8397584261 /* LaneGrid.swift */; };
 		7786D38B387126C2207E44A5 /* DiceTherapyAU.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 58BD5F55A662818794189BD4 /* DiceTherapyAU.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7C0CFB85F161D91BFC897322 /* DiceTherapyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AEB841DC9F7CB8E5718A94 /* DiceTherapyApp.swift */; };
+		89825578C47B86209C396BC8 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FDB93A4291261C2EBE3F1B7 /* Theme.swift */; };
 		8C6DAFC7C734214F06102DE3 /* DiceSequencer in Frameworks */ = {isa = PBXBuildFile; productRef = 8ED0F8BE5B69E9D836B75303 /* DiceSequencer */; };
 		943C595D9B4ABC82AC9A36FF /* AudioHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = C759955DDC9DD2E165BA0431 /* AudioHost.swift */; };
+		967690D402013DA078B19A04 /* TopBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD5E549CB9F31D97D7B028B /* TopBar.swift */; };
+		9BFED1B7260F773771335550 /* LaneInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA3CC3EFAAB12B7121B6FE0E /* LaneInfo.swift */; };
+		9D55F4D543BF6688478472E8 /* HeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50ECC201C8028D2EB052E81E /* HeroView.swift */; };
+		9F87D369FCA1D7C760438FDB /* DiceTherapyAudioUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B9441361C74FBCC5069B3BE /* DiceTherapyAudioUnit.swift */; };
 		A09194FBEE4B2682EDCEF048 /* VirtualMIDIOut.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63B4877A62FAF9728DC0103 /* VirtualMIDIOut.swift */; };
+		A1486C05836946490C883A85 /* SlotsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9742546AFD34E9B5120CB8E7 /* SlotsPanel.swift */; };
+		B4490A3AF2F9F6E756807BB0 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4144138DE7671F2CC5FA990 /* MainView.swift */; };
+		C130C703999E53617A3EC712 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4144138DE7671F2CC5FA990 /* MainView.swift */; };
 		C139E61622401A1FBFCAC425 /* DTAudioUnit.mm in Sources */ = {isa = PBXBuildFile; fileRef = 54F3C07BFC3362B21441256E /* DTAudioUnit.mm */; };
-		C2BE9F1CCA5AF62C00AE8427 /* SequencerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEFB9080299DD347F044B2F3 /* SequencerView.swift */; };
+		CACC428DBA98F7F41786CA70 /* ControlsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE5EFA472CA8624A18853307 /* ControlsPanel.swift */; };
 		DD15690554C25D86320B0C90 /* DTAudioUnit.mm in Sources */ = {isa = PBXBuildFile; fileRef = 54F3C07BFC3362B21441256E /* DTAudioUnit.mm */; };
-		E403A31783454649C351455D /* TestToneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 982C79F95C5FC0E1D1F6DD88 /* TestToneView.swift */; };
+		EBE951C0203BA8B0E57C11C0 /* LanesPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E0D91F61F49B711B791A777 /* LanesPane.swift */; };
+		EC312C47041AC11D3B7F836C /* SlotsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9742546AFD34E9B5120CB8E7 /* SlotsPanel.swift */; };
 		EDC6EB73ED597605B18C758D /* adsr.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A13232E66F17B9D506A770A5 /* adsr.cpp */; };
+		F5157B57CBC6B75831B1657B /* LaneInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA3CC3EFAAB12B7121B6FE0E /* LaneInfo.swift */; };
+		F902206D3CE9872DBCCB6CAB /* LaneRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB76DF137E9094DE4363CC0A /* LaneRow.swift */; };
+		FB72421FB4267D4B3462A7C7 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FDB93A4291261C2EBE3F1B7 /* Theme.swift */; };
+		FCD8476D603C78F10890E16E /* DiceTherapyAudioUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B9441361C74FBCC5069B3BE /* DiceTherapyAudioUnit.swift */; };
 		FFC8024B9490B43E98647A1A /* oscillator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 17FE874178275FC3D3EA6D72 /* oscillator.cpp */; };
 /* End PBXBuildFile section */
 
@@ -63,8 +85,11 @@
 		2A46FA211CED913E6CB2EB45 /* MelodyVoices.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MelodyVoices.hpp; sourceTree = "<group>"; };
 		2DBCC2B1007A5A1ACF23008A /* DiceSequencer */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DiceSequencer; path = Packages/DiceSequencer; sourceTree = SOURCE_ROOT; };
 		3B8C0753EBACF0EF8D28CDB5 /* dsp.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = dsp.h; sourceTree = "<group>"; };
+		3E0D91F61F49B711B791A777 /* LanesPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanesPane.swift; sourceTree = "<group>"; };
 		3F0EE52A7C39C56D79360B56 /* DTKernel.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DTKernel.hpp; sourceTree = "<group>"; };
 		44DB40495D7E82444FB66B74 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		4B9441361C74FBCC5069B3BE /* DiceTherapyAudioUnit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiceTherapyAudioUnit.swift; sourceTree = "<group>"; };
+		50ECC201C8028D2EB052E81E /* HeroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeroView.swift; sourceTree = "<group>"; };
 		54F3C07BFC3362B21441256E /* DTAudioUnit.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = DTAudioUnit.mm; sourceTree = "<group>"; };
 		55E3E4B78D7D019F2CDB6FAD /* oscillator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = oscillator.h; sourceTree = "<group>"; };
 		58BD5F55A662818794189BD4 /* DiceTherapyAU.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = DiceTherapyAU.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -74,16 +99,24 @@
 		8758AB65281B3A0352927203 /* Mixer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Mixer.hpp; sourceTree = "<group>"; };
 		8FE694CA73AA1EBB3AFF658A /* DTAudioUnit.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DTAudioUnit.h; sourceTree = "<group>"; };
 		933D8C769769ADD0CDF48704 /* PatternPlayer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = PatternPlayer.hpp; sourceTree = "<group>"; };
-		982C79F95C5FC0E1D1F6DD88 /* TestToneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestToneView.swift; sourceTree = "<group>"; };
+		9742546AFD34E9B5120CB8E7 /* SlotsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlotsPanel.swift; sourceTree = "<group>"; };
+		9FDB93A4291261C2EBE3F1B7 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		A13232E66F17B9D506A770A5 /* adsr.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = adsr.cpp; sourceTree = "<group>"; };
 		A63B4877A62FAF9728DC0103 /* VirtualMIDIOut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMIDIOut.swift; sourceTree = "<group>"; };
+		AE5EFA472CA8624A18853307 /* ControlsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsPanel.swift; sourceTree = "<group>"; };
 		AFB021FFDE24CA96A194D886 /* Automation.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Automation.hpp; sourceTree = "<group>"; };
 		B17421A8BEFB558969930917 /* AudioUnitInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioUnitInfo.swift; sourceTree = "<group>"; };
-		BEFB9080299DD347F044B2F3 /* SequencerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SequencerView.swift; sourceTree = "<group>"; };
+		B4955F97EE078E8397584261 /* LaneGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaneGrid.swift; sourceTree = "<group>"; };
+		BB76DF137E9094DE4363CC0A /* LaneRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaneRow.swift; sourceTree = "<group>"; };
 		C759955DDC9DD2E165BA0431 /* AudioHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioHost.swift; sourceTree = "<group>"; };
+		C818C5E00F37414B99BA5EA2 /* DieButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DieButton.swift; sourceTree = "<group>"; };
 		CD0C0021EE2BCB65A3833BE5 /* TestToneVoice.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = TestToneVoice.hpp; sourceTree = "<group>"; };
 		D74137AEE54AB70AECF067E7 /* adsr.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = adsr.h; sourceTree = "<group>"; };
+		DA3CC3EFAAB12B7121B6FE0E /* LaneInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaneInfo.swift; sourceTree = "<group>"; };
+		DDD5E549CB9F31D97D7B028B /* TopBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopBar.swift; sourceTree = "<group>"; };
 		DE12F18A66F129790AEB2D61 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		E4144138DE7671F2CC5FA990 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
+		E6676494ABE73E089594E71C /* SequencerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SequencerModel.swift; sourceTree = "<group>"; };
 		FA0DA24AC6C3AD583BA37C7E /* DiceTherapy-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "DiceTherapy-Bridging-Header.h"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -130,8 +163,18 @@
 		2506A0DFD219DFB428FBDB92 /* UI */ = {
 			isa = PBXGroup;
 			children = (
-				BEFB9080299DD347F044B2F3 /* SequencerView.swift */,
-				982C79F95C5FC0E1D1F6DD88 /* TestToneView.swift */,
+				AE5EFA472CA8624A18853307 /* ControlsPanel.swift */,
+				C818C5E00F37414B99BA5EA2 /* DieButton.swift */,
+				50ECC201C8028D2EB052E81E /* HeroView.swift */,
+				B4955F97EE078E8397584261 /* LaneGrid.swift */,
+				DA3CC3EFAAB12B7121B6FE0E /* LaneInfo.swift */,
+				BB76DF137E9094DE4363CC0A /* LaneRow.swift */,
+				3E0D91F61F49B711B791A777 /* LanesPane.swift */,
+				E4144138DE7671F2CC5FA990 /* MainView.swift */,
+				E6676494ABE73E089594E71C /* SequencerModel.swift */,
+				9742546AFD34E9B5120CB8E7 /* SlotsPanel.swift */,
+				9FDB93A4291261C2EBE3F1B7 /* Theme.swift */,
+				DDD5E549CB9F31D97D7B028B /* TopBar.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -204,6 +247,7 @@
 			isa = PBXGroup;
 			children = (
 				B17421A8BEFB558969930917 /* AudioUnitInfo.swift */,
+				4B9441361C74FBCC5069B3BE /* DiceTherapyAudioUnit.swift */,
 				8FE694CA73AA1EBB3AFF658A /* DTAudioUnit.h */,
 				54F3C07BFC3362B21441256E /* DTAudioUnit.mm */,
 			);
@@ -338,9 +382,20 @@
 			files = (
 				3DA276EB7114BC95FD8AFA33 /* AudioUnitInfo.swift in Sources */,
 				2C839BA857E93B924372F224 /* AudioUnitViewController.swift in Sources */,
+				CACC428DBA98F7F41786CA70 /* ControlsPanel.swift in Sources */,
 				C139E61622401A1FBFCAC425 /* DTAudioUnit.mm in Sources */,
-				C2BE9F1CCA5AF62C00AE8427 /* SequencerView.swift in Sources */,
-				55D4DF942D2A7C0950651489 /* TestToneView.swift in Sources */,
+				9F87D369FCA1D7C760438FDB /* DiceTherapyAudioUnit.swift in Sources */,
+				0C72EAEE0A1A1AB8BCA1886E /* DieButton.swift in Sources */,
+				1725EEDE0E07C76FCED46124 /* HeroView.swift in Sources */,
+				7766BB1D779A380AC30FD6C9 /* LaneGrid.swift in Sources */,
+				F5157B57CBC6B75831B1657B /* LaneInfo.swift in Sources */,
+				F902206D3CE9872DBCCB6CAB /* LaneRow.swift in Sources */,
+				EBE951C0203BA8B0E57C11C0 /* LanesPane.swift in Sources */,
+				B4490A3AF2F9F6E756807BB0 /* MainView.swift in Sources */,
+				0156DC6D14D03C7C3C412A59 /* SequencerModel.swift in Sources */,
+				A1486C05836946490C883A85 /* SlotsPanel.swift in Sources */,
+				FB72421FB4267D4B3462A7C7 /* Theme.swift in Sources */,
+				967690D402013DA078B19A04 /* TopBar.swift in Sources */,
 				EDC6EB73ED597605B18C758D /* adsr.cpp in Sources */,
 				609D1E11132ED1BD59D5B225 /* oscillator.cpp in Sources */,
 			);
@@ -353,10 +408,21 @@
 				943C595D9B4ABC82AC9A36FF /* AudioHost.swift in Sources */,
 				07750C51B9D21CA13C64A83D /* AudioUnitInfo.swift in Sources */,
 				60AD3728A9E9C793BC5EBE28 /* ContentView.swift in Sources */,
+				52059EA291773D300AD1F3B5 /* ControlsPanel.swift in Sources */,
 				DD15690554C25D86320B0C90 /* DTAudioUnit.mm in Sources */,
 				7C0CFB85F161D91BFC897322 /* DiceTherapyApp.swift in Sources */,
-				23F8B2393BBF61EA20F12F15 /* SequencerView.swift in Sources */,
-				E403A31783454649C351455D /* TestToneView.swift in Sources */,
+				FCD8476D603C78F10890E16E /* DiceTherapyAudioUnit.swift in Sources */,
+				3D67C5F98145D03899F24E69 /* DieButton.swift in Sources */,
+				9D55F4D543BF6688478472E8 /* HeroView.swift in Sources */,
+				6FB20554CB1D70958859DB21 /* LaneGrid.swift in Sources */,
+				9BFED1B7260F773771335550 /* LaneInfo.swift in Sources */,
+				24E4CA863C67E1FA49B562C4 /* LaneRow.swift in Sources */,
+				1EE53A9D7AC593F97B313413 /* LanesPane.swift in Sources */,
+				C130C703999E53617A3EC712 /* MainView.swift in Sources */,
+				140ED8FB863F4CA30737972D /* SequencerModel.swift in Sources */,
+				EC312C47041AC11D3B7F836C /* SlotsPanel.swift in Sources */,
+				89825578C47B86209C396BC8 /* Theme.swift in Sources */,
+				764BC0C01617807E6D271014 /* TopBar.swift in Sources */,
 				A09194FBEE4B2682EDCEF048 /* VirtualMIDIOut.swift in Sources */,
 				0F8BA858B65C77942AD21B22 /* adsr.cpp in Sources */,
 				FFC8024B9490B43E98647A1A /* oscillator.cpp in Sources */,
