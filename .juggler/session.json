@@ -1,9 +1,12 @@
 {
   "version": 5,
+  "minReader": 5,
+  "writtenBy": "v0.8.7",
   "conversationOrder": [
+    "conv_2pfdr04xd",
     "conv_cp613ivef"
   ],
-  "activeConversationId": "conv_cp613ivef",
+  "activeConversationId": "conv_2pfdr04xd",
   "messageHistory": [
     {
       "content": "we must clean up this mess. everything lives inside html. we need separate files for html and css and js. js probably many file. act as a senior developer with knowledge of Design Patterns",
@@ -144,6 +147,26 @@
     {
       "content": "I think we can just remove that lane. the info is already on the left",
       "attachments": []
+    },
+    {
+      "content": "what if we want to do this as auv3 app for ios? what would we ue for engine? tracktion engine? and what for basic instrs?",
+      "attachments": []
+    },
+    {
+      "content": "Native Xcode AUv3 template (Swift/SwiftUI UI, C++ render block)\tNo dependencies, smallest binary, works best with Apple's APIs.\tYou write the parameter tree, state saving and DSP yourself. - make sense? for instruments somehing free and iOs friendly - dont need to crazy things",
+      "attachments": []
+    },
+    {
+      "content": "I would like to have basic synths and drums instruments to have something to listen if nothing is connecte",
+      "attachments": []
+    },
+    {
+      "content": "isnt better audiokit for sound?",
+      "attachments": []
+    },
+    {
+      "content": "ok we stay with daisy dsp. can we make a plan in phases tothat you put in an md file for future consultation",
+      "attachments": []
     }
   ],
   "metadata": {
@@ -151,20 +174,26 @@
   },
   "windowStates": {
     "main": {
-      "x": 120,
-      "y": 151,
-      "width": 1440,
-      "height": 899,
+      "x": 0,
+      "y": 0,
+      "width": 1435,
+      "height": 800,
       "hasPos": true,
       "maximised": true,
       "fullscreen": false,
+      "space": {
+        "id": "",
+        "displays": "37D8832A-2D66-02CA-B9F7-8F30A301B230@0,0,1280x800"
+      },
       "ui": {
         "juggler-info-cards-hidden": {
           "hidden": [
             "git-status"
           ]
         },
-        "juggler-tool-grouping": false
+        "juggler-pinboard-open": true,
+        "juggler-tool-grouping": false,
+        "juggler-window-zoom": 90
       }
     }
   },
@@ -220,6 +249,15 @@
             "agentRequested": true
           },
           "addedAt": "2026-11-15T19:13:47Z"
+        },
+        {
+          "id": "agent_4b7576f0949e42bf1333c7b007c6550d",
+          "type": "file",
+          "config": {
+            "path": "/Users/domenicocipriani/MyStuff/coding/DiceTherapy/docs/ios-auv3-plan.md",
+            "agentRequested": true
+          },
+          "addedAt": "2026-12-20T15:52:58Z"
         }
       ]
     }
