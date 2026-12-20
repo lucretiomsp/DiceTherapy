@@ -1,0 +1,74 @@
+# XcodeGen spec. Regenerate the project after editing this file or adding/removing files:
+#   cd ios && xcodegen generate
+name: DiceTherapy
+
+options:
+  bundleIdPrefix: com.domenicocipriani
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: 942QZZDHJ8
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    CLANG_CXX_LANGUAGE_STANDARD: c++17
+    CLANG_ENABLE_OBJC_ARC: YES
+    GCC_PREPROCESSOR_DEFINITIONS: ["$(inherited)", "NDEBUG=1"]
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SWIFT_OBJC_BRIDGING_HEADER: Shared/DiceTherapy-Bridging-Header.h
+    HEADER_SEARCH_PATHS:
+      - $(inherited)
+      - $(SRCROOT)/Shared/AudioUnit
+      - $(SRCROOT)/Shared/Kernel
+      - $(SRCROOT)/Shared/DSP/daisysp
+      - $(SRCROOT)/Shared/DSP/daisysp/Utility
+      # DTPattern.h for the C++ kernel (Swift gets it from the DiceSequencer package instead)
+      - $(SRCROOT)/Packages/DiceSequencer/Sources/DTPattern/include
+  configs:
+    Debug:
+      GCC_PREPROCESSOR_DEFINITIONS: ["$(inherited)", "DEBUG=1"]
+
+packages:
+  # The sequencer (Swift port of the web app's js/sequencer) and the DTPattern struct; `swift test` there.
+  DiceSequencer:
+    path: Packages/DiceSequencer
+
+targets:
+  # Container app: hosts the AU in-process and plays it on its own.
+  DiceTherapy:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Shared
+        excludes: ["**/LICENSE", "**/*.md"]
+      - path: UI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.domenicocipriani.dicetherapy
+        INFOPLIST_FILE: App/Info.plist
+    dependencies:
+      - target: DiceTherapyAU
+        embed: true
+      - package: DiceSequencer
+
+  # AUv3 extension (aumu instrument with MIDI output), loaded by hosts such as AUM.
+  DiceTherapyAU:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AUExtension
+      - path: Shared
+        excludes: ["**/LICENSE", "**/*.md"]
+      - path: UI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.domenicocipriani.dicetherapy.auv3
+        INFOPLIST_FILE: AUExtension/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+    dependencies:
+      - package: DiceSequencer

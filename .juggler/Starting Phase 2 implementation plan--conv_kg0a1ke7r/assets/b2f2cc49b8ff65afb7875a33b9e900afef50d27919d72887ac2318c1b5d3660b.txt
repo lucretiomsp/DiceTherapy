@@ -1,0 +1,75 @@
+# DiceTherapy for iOS (AUv3)
+
+AUv3 instrument (`aumu`) with MIDI output, plus a container app that plays it on its own.
+The full plan is in [`../docs/ios-auv3-plan.md`](../docs/ios-auv3-plan.md). **Current state: Phase 2** (sequencer
+ported to Swift and checked against the web app; the AU still plays the Phase 1 test tone).
+
+## Layout
+
+```
+project.yml            XcodeGen spec (the source of truth for the Xcode project)
+App/                   container app: AVAudioSession, AVAudioEngine hosting the AU in-process, test keyboard,
+                       VirtualMIDIOut (CoreMIDI virtual source "DiceTherapy" = standalone MIDI out)
+AUExtension/           extension: Info.plist (AudioComponents) + AudioUnitViewController (AU factory + view)
+Shared/
+  AudioUnit/           DTAudioUnit (ObjC++ AUAudioUnit), AudioUnitInfo.swift (component description)
+  Kernel/              C++ real-time code: DTKernel (events, render), TestToneVoice
+  DSP/daisysp/         vendored DaisySP files (MIT); see VENDORED.md for the commit
+UI/                    SwiftUI views shared by app and extension
+Packages/DiceSequencer/
+  Sources/DTPattern/   DTPattern.h: the flat pattern (plain C) the kernel plays; filled by Session
+  Sources/DiceSequencer/
+    Core/              Dice (random source; seedable mulberry32), JS-compatible numeric helpers
+    Data/              scales, tunings, world rhythms
+    Theory/            consonance, spelling, scale context, chords
+    Sequencer/         timeline, roles, drums, lanes, rhythm, melody, Session
+    Model/             Snapshot (web format v2, write only for now), Session -> DTPattern
+  Tests/               golden tests against the web app (Resources/golden.json)
+```
+
+Shared/ and UI/ are compiled into both targets; both targets link the DiceSequencer package. The app registers `DTAudioUnit` with
+`AUAudioUnit.registerSubclass` so it runs in-process. Hosts load the extension.
+
+## Identity
+
+| | |
+|---|---|
+| App bundle ID | `com.domenicocipriani.dicetherapy` |
+| Extension bundle ID | `com.domenicocipriani.dicetherapy.auv3` |
+| AU type / subtype / manufacturer | `aumu` / `dthr` / `Dcip` |
+| Team | `942QZZDHJ8` |
+| Minimum iOS | 16.0 |
+
+The component description is in two places: `AUExtension/Info.plist` and `Shared/AudioUnit/AudioUnitInfo.swift`.
+Keep them in sync. When you change the AU's interface, bump `version` in both so hosts refresh their cache.
+
+## Build
+
+The project file is generated from `project.yml`. After you add or remove files, or edit `project.yml`, regenerate it:
+
+```sh
+cd ios
+~/.local/opt/xcodegen/bin/xcodegen generate   # XcodeGen 2.42.0
+```
+
+On this machine (macOS 14, Xcode 15.4), Homebrew can't install XcodeGen, and XcodeGen 2.43+ writes the
+Xcode 16 project format, which Xcode 15.4 can't open. So the 2.42.0 release binary is in `~/.local/opt/xcodegen`.
+
+Command-line check build (no signing):
+
+```sh
+xcodebuild -project DiceTherapy.xcodeproj -target DiceTherapy -sdk iphoneos -arch arm64 CODE_SIGNING_ALLOWED=NO build
+```
+
+To run on a device, open `DiceTherapy.xcodeproj` and select the **DiceTherapy** scheme. Xcode 15.4 first
+asks you to install the iOS 17.5 platform (Settings > Platforms). Run the app once so iOS registers the extension.
+
+## Phase 1 test on the device
+
+1. Run the DiceTherapy app: the on-screen keyboard plays the saw test tone, and the slider is the master volume.
+   **Standalone MIDI out:** in another app (a synth app, AUM, Drambo...), choose **DiceTherapy** as the MIDI
+   input. The keys you play in DiceTherapy then play that synth too. Keep DiceTherapy running in the background (background audio is on).
+2. In **AUM**: add DiceTherapy as an instrument (Domenico Cipriani: DiceTherapy) and route a keyboard to it.
+   Notes play the test tone.
+3. In AUM's MIDI routing, DiceTherapy appears as a MIDI source ("DiceTherapy Out"). Route it to another synth:
+   the notes you play pass through to it.

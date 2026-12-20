@@ -36,8 +36,9 @@ AUExtension/         AUAudioUnit subclass, parameter tree, fullState, MIDI outpu
 Shared/
   Kernel/            C++ (real-time): PatternPlayer, VoiceBank, Mixer, event queue
   DSP/daisysp/       only the DaisySP files we use
-  Sequencer/         Swift port of js/sequencer, js/theory, js/data, js/core
-  Model/             Session, Snapshot (Codable), PatternBank
+Packages/DiceSequencer/  Swift package (as built in Phase 2):
+  DTPattern          plain C pattern struct shared with the kernel
+  DiceSequencer      Swift port of js/sequencer, js/theory, js/data, js/core; Session, Snapshot (Codable)
 UI/                  SwiftUI views (lanes, dice, controls, transport), shared by app and extension
 Tests/               unit tests, golden tests against the JS
 ```
@@ -137,39 +138,87 @@ Master: gain + `tanh` soft clip. (Reverb: later, see licence warning.)
 
 ### Phase 1: Skeleton that makes sound
 **Goal:** an AUv3 instrument that loads in AUM and plays a test tone; the app plays it too.
-- [ ] New Xcode project from the **Audio Unit Extension App** template, type `aumu` (instrument).
-- [ ] C++ kernel wired to the render block; one DaisySP `Oscillator` playing on incoming MIDI notes.
-- [ ] Container app hosts the AU in-process with AVAudioEngine; audio session set up (playback,
+- [x] New Xcode project, type `aumu` (instrument). Made with **XcodeGen** (`ios/project.yml`) rather than
+      the template: same targets (app + AU extension), but reproducible and diff-friendly.
+- [x] C++ kernel wired to the render block; one DaisySP `Oscillator` playing on incoming MIDI notes.
+      (`ios/Shared/Kernel`: sample-accurate event splitting, mono last-note priority, ADSR.)
+- [x] Container app hosts the AU in-process with AVAudioEngine; audio session set up (playback,
       background audio on).
-- [ ] Declare MIDI output (`midiOutputNames`) and pass incoming notes through, to prove routing.
+- [x] Declare MIDI output (`midiOutputNames`) and pass incoming notes through, to prove routing.
+- [x] **Standalone MIDI out** (moved here from Phase 7): the app, as host, takes the AU's MIDI output and
+      publishes it as a CoreMIDI virtual source "DiceTherapy" (`ios/App/VirtualMIDIOut.swift`). Events are
+      sent "now" (jitter ≤ one buffer); timestamping them comes in Phase 3.
+- [ ] On-device check in AUM (needs the iOS platform installed in Xcode, and a device).
 
 **Done when:** in AUM, a keyboard plays the test tone and AUM can route the AU's MIDI out to another synth.
 
+Notes from doing it: the AU class is Objective-C++ (`DTAudioUnit.mm`), so the render block calls
+the C++ kernel directly. The host's `MIDIOutputEventBlock` is captured in `allocateRenderResources`
+and called from the kernel through a C function pointer. Shared code is compiled into both targets
+(no framework yet). Details in `ios/README.md`.
+
 ### Phase 2: Sequencer port (Swift)
 **Goal:** the same patterns as the web app, generated in Swift.
-- [ ] Port `js/data` (scales, tunings, rhythms), `js/theory` (consonance, spelling, scale context,
+- [x] Port `js/data` (scales, tunings, rhythms), `js/theory` (consonance, spelling, scale context,
       chords), `js/core/util.js`.
-- [ ] Port `js/sequencer` (timeline, rhythm, roles, drums, lanes, melody) and `Session`.
-- [ ] `Pattern` flat struct for the kernel: per lane, per step: on/off, float note, velocity, gate,
-      length; plus steps count and swing/feel if any.
-- [ ] Golden tests: a Node script runs the JS with fixed seeds and dumps JSON; Swift tests compare.
+- [x] Port `js/sequencer` (timeline, rhythm, roles, drums, lanes, melody) and `Session`.
+- [x] `Pattern` flat struct for the kernel: per lane, per step: on/off, float note, velocity, gate,
+      length; plus steps count and swing/feel if any. (`DTPattern.h`, plain C; no swing in the web app.)
+- [x] Golden tests: a Node script runs the JS with fixed seeds and dumps JSON; Swift tests compare.
 
 **Done when:** for a set of seeds, Swift output equals the JS output.
 
+Notes from doing it:
+- The port is a Swift package, `ios/Packages/DiceSequencer` (not `Shared/Sequencer`), so `swift test` runs
+  on the Mac with no simulator. Both targets link it. The pattern struct is a C target in the same package
+  (`DTPattern`), so Phase 3's C++ kernel can include the same header.
+- The PRNG question from Phase 0: the web app needed no change. `tools/golden/generate.mjs` replaces
+  `Math.random` with a seeded mulberry32, which `Dice(seed:)` reproduces bit for bit. In the app, `Dice()`
+  uses system randomness.
+- Result: all 168 cases match (24 rolls, 24 settings variants, 12 runs through every edit method, every
+  scale). A 128-step roll takes ~16 ms in a debug build.
+- `DTPattern` is already resolved for playback, as `transport.js` `#playStep` does: each lane's own loop
+  (`g % len`) and each note cut at the lane's next note. The kernel only reads `grid[lane][step]`.
+- Only writing a `Snapshot` is ported (the tests need it). Restoring it, the pattern bank and undo are Phase 5.
+- For Phase 3: Swift sees `DTPattern` through the package module. If the ObjC++ AU also includes `DTPattern.h`
+  through the bridging header, Swift may see the struct twice. Keep it out of the bridging header, or
+  include it only from `.mm`/`.cpp` files.
+
 ### Phase 3: Kernel, pattern player and clock
 **Goal:** patterns play in time with the host.
-- [ ] `PatternPlayer`: reads host tempo and beat position each render; computes step crossings
+- [x] `PatternPlayer`: reads host tempo and beat position each render; computes step crossings
       inside the buffer; sample-accurate triggers; note-offs from gate.
-- [ ] Follows host transport (start/stop/locate); resets cleanly on loop jumps.
-- [ ] Lock-free handover of new patterns (atomic pointer swap of preallocated buffers); a new pattern
+- [x] Follows host transport (start/stop/locate); resets cleanly on loop jumps.
+- [x] Lock-free handover of new patterns (atomic pointer swap of preallocated buffers); a new pattern
       starts on the next step (or the next bar, as a later option).
-- [ ] MIDI out per lane on channel k, pitch bend for microtonal notes, bend-range RPN on start
+- [x] MIDI out per lane on channel k, pitch bend for microtonal notes, bend-range RPN on start
       (as `midi-output.js` does). All-notes-off on stop.
-- [ ] Internal clock for the standalone app (tempo from the session).
-- [ ] Temporary: every lane plays the Phase 1 test tone.
+- [x] Standalone MIDI out: timestamp virtual-source events from the render's host time (sample-accurate).
+- [x] Internal clock for the standalone app (tempo from the session).
+- [x] Temporary: every lane plays the Phase 1 test tone.
+- [ ] On-device check in AUM (as in Phase 1: needs the iOS platform and a device).
 
 **Done when:** in AUM with Link or the host's tempo, a rolled pattern plays in time, follows tempo
 changes and transport, and MIDI out drives an external synth correctly (including microtonal tunings).
+
+Notes from doing it:
+- `Shared/Kernel/PatternPlayer.hpp` and `PatternExchange.hpp` are plain C++ (no AudioToolbox), so
+  `ios/Tests/Kernel/pattern_player_test.cpp` runs them on the Mac: timing at many buffer sizes and tempos,
+  gate, RPN, bends, host start / loop jump / stop, pattern swap, muted lanes.
+- Steps sit on the host's timeline: absolute 16th `s = beat × 4` plays pattern step `s mod steps`. So the
+  pattern lines up with the host's bars, and a locate needs no special case beyond cutting the sounding notes.
+  A jump is a beat position more than 1/64 beat off the expected one, or the host's "transport changed" flag.
+- The handover is a triple buffer (`PatternExchange`) rather than a pointer swap: three preallocated
+  `DTPattern`s, one atomic exchange per side, no slot ever shared. Patterns cross the ObjC API as raw bytes
+  (`-[DTAudioUnit setPattern:size:]`), so `DTPattern.h` stays out of the bridging header. The kernel includes
+  it through a header search path to the package.
+- Clock choice: the host's transport block decides play/stop when the host has one; otherwise the internal
+  transport (`internalTransportPlaying`) runs at the pattern's `bpm`. A tempo change applies from the next buffer
+  on a continuous timeline (as in a host), not from the next step as in the web app.
+- Standalone MIDI out: the app sets `hostTimeMIDIOutputBlock` on the AU (instead of `MIDIOutputEventBlock`).
+  The AU converts sample time to host time from the render timestamp, plus the session's output latency.
+- The Session lives in a shared `SequencerModel` (`UI/SequencerView.swift`: Roll, Play/Stop, tempo, playhead),
+  used by the app and by the extension's view. No state saving yet (Phase 5): a host project reopens with a new roll.
 
 ### Phase 4: VoiceBank (DaisySP instruments)
 **Goal:** the 16 built-in voices, sounding close to the web app.
@@ -205,7 +254,8 @@ with no clicks, dropouts or denormal CPU spikes.
 ### Phase 7: Standalone app polish
 **Goal:** the container app is a complete instrument on its own.
 - [ ] Internal transport, tempo, start/stop; background audio.
-- [ ] CoreMIDI virtual output (and port choice) for MIDI out without a host; MIDI clock out
+- [x] CoreMIDI virtual output for MIDI out without a host (done in Phase 1).
+- [ ] Port choice (send to a specific destination); MIDI clock out
       (24 ppqn, like the web app) optional.
 - [ ] Optional: Ableton Link for tempo sync between apps.
 - [ ] Optional: export as Coypu script (`export/coypu.js`) via the share sheet.

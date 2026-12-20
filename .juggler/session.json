@@ -3,10 +3,14 @@
   "minReader": 5,
   "writtenBy": "v0.8.7",
   "conversationOrder": [
+    "conv_362r9yql6",
+    "conv_x9hpfdoe0",
+    "conv_kg0a1ke7r",
+    "conv_urr8f577p",
     "conv_2pfdr04xd",
     "conv_cp613ivef"
   ],
-  "activeConversationId": "conv_2pfdr04xd",
+  "activeConversationId": "conv_362r9yql6",
   "messageHistory": [
     {
       "content": "we must clean up this mess. everything lives inside html. we need separate files for html and css and js. js probably many file. act as a senior developer with knowledge of Design Patterns",
@@ -167,6 +171,62 @@
     {
       "content": "ok we stay with daisy dsp. can we make a plan in phases tothat you put in an md file for future consultation",
       "attachments": []
+    },
+    {
+      "content": "lets go with phase1",
+      "attachments": []
+    },
+    {
+      "content": "so is there something I can open or should I wait phase2",
+      "attachments": []
+    },
+    {
+      "content": "isnt stand alone also? only aum?",
+      "attachments": []
+    },
+    {
+      "content": "why midi out so late on standalone app?",
+      "attachments": []
+    },
+    {
+      "content": "I want it before asap",
+      "attachments": []
+    },
+    {
+      "content": "ready already?",
+      "attachments": []
+    },
+    {
+      "content": "lets go phase 2",
+      "attachments": []
+    },
+    {
+      "content": "lets go with pahase3",
+      "attachments": []
+    },
+    {
+      "content": "missing package product dice sequencer",
+      "attachments": []
+    },
+    {
+      "content": "so now open xcode, run?",
+      "attachments": []
+    },
+    {
+      "content": "xcodegen is already there buddy gen the project for me",
+      "attachments": []
+    },
+    {
+      "content": "how I open?",
+      "attachments": []
+    },
+    {
+      "content": "then hit run?",
+      "attachments": []
+    },
+    {
+      "content": "it tells me chose an app to run ??!?!",
+      "attachments": []
     }
   ],
   "metadata": {
@@ -191,7 +251,7 @@
             "git-status"
           ]
         },
-        "juggler-pinboard-open": true,
+        "juggler-pinboard-open": false,
         "juggler-tool-grouping": false,
         "juggler-window-zoom": 90
       }

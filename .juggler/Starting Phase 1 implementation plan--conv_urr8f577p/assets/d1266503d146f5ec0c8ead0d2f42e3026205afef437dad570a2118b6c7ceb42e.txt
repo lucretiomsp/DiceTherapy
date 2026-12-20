@@ -1,0 +1,49 @@
+import AudioToolbox
+import SwiftUI
+
+/// Model for the Phase 1 view: mirrors the master gain parameter (host automation included).
+final class TestToneModel: ObservableObject {
+    @Published var gain: Float = 0.8 {
+        didSet { if gain != oldValue { gainParameter?.setValue(gain, originator: observerToken) } }
+    }
+
+    private var gainParameter: AUParameter?
+    private var observerToken: AUParameterObserverToken?
+
+    func connect(to audioUnit: AUAudioUnit) {
+        guard let tree = audioUnit.parameterTree,
+              let param = tree.parameter(withAddress: DTParameterAddress.masterGain.rawValue) else { return }
+        gainParameter = param
+        gain = param.value
+        observerToken = tree.token(byAddingParameterObserver: { [weak self] address, value in
+            guard address == DTParameterAddress.masterGain.rawValue else { return }
+            DispatchQueue.main.async { self?.gain = value }
+        })
+    }
+
+    deinit {
+        if let token = observerToken { gainParameter?.parameterTree?.removeParameterObserver(token) }
+    }
+}
+
+struct TestToneView: View {
+    @ObservedObject var model: TestToneModel
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("🎲 DiceTherapy")
+                .font(.title2.bold())
+            Text("Phase 1 test tone: play notes from a keyboard. MIDI input is passed through to MIDI out.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            HStack {
+                Image(systemName: "speaker.fill")
+                Slider(value: $model.gain, in: 0...1)
+                Image(systemName: "speaker.wave.3.fill")
+            }
+        }
+        .padding()
+        .frame(maxWidth: 480)
+    }
+}

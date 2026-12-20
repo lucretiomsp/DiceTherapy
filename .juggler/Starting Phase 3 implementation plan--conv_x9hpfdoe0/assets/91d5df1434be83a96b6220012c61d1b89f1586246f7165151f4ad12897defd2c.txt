@@ -1,0 +1,14 @@
+// DTAudioUnit: the DiceTherapy AUv3 instrument (aumu) with MIDI output.
+// Shared by the extension (loaded by hosts) and the container app (registered in-process).
+#import <AudioToolbox/AudioToolbox.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+typedef NS_ENUM(AUParameterAddress, DTParameterAddress) {
+    DTParameterAddressMasterGain = 0,
+};
+
+@interface DTAudioUnit : AUAudioUnit
+@end
+
+NS_ASSUME_NONNULL_END
