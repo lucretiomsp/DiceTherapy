@@ -7,7 +7,7 @@
 | File | Used for |
 |---|---|
 | `Utility/dsp.h` | shared helpers (`fclamp`, `mtof`, ...) |
-| `Synthesis/oscillator.{h,cpp}` | Phase 1 test tone |
+| `Synthesis/oscillator.{h,cpp}` | Phase 1 test tone; band-limited oscillators of the Phase 4 voices (`Kernel/DspBits.hpp` `Osc`) |
 | `Control/adsr.{h,cpp}` | Phase 1 test tone envelope |
 
 Only take files from the main (MIT) repo. Do **not** copy anything from DaisySP-LGPL.

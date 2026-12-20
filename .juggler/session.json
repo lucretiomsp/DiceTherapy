@@ -3,6 +3,8 @@
   "minReader": 5,
   "writtenBy": "v0.8.7",
   "conversationOrder": [
+    "conv_l2egyzwld",
+    "conv_eex8xjhsu",
     "conv_362r9yql6",
     "conv_x9hpfdoe0",
     "conv_kg0a1ke7r",
@@ -10,7 +12,7 @@
     "conv_2pfdr04xd",
     "conv_cp613ivef"
   ],
-  "activeConversationId": "conv_362r9yql6",
+  "activeConversationId": "conv_l2egyzwld",
   "messageHistory": [
     {
       "content": "we must clean up this mess. everything lives inside html. we need separate files for html and css and js. js probably many file. act as a senior developer with knowledge of Design Patterns",
@@ -226,6 +228,22 @@
     },
     {
       "content": "it tells me chose an app to run ??!?!",
+      "attachments": []
+    },
+    {
+      "content": "ok it works, just a keyboard and some text right?",
+      "attachments": []
+    },
+    {
+      "content": "lets go with phasd4",
+      "attachments": []
+    },
+    {
+      "content": "so whatdo I have to do to build the xcode proj?",
+      "attachments": []
+    },
+    {
+      "content": "when will I gt the UI ? which phase?",
       "attachments": []
     }
   ],

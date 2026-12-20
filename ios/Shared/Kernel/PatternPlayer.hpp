@@ -14,6 +14,8 @@
 // semitone plus a pitch bend for the rest (bend range 2 semitones, set with RPN 0 on start), the
 // previous note on a lane cut when the next one starts. On stop: note-offs, then All Notes Off.
 //
+// Each lane's output mode says where its notes go: the built-in voice (Internal), MIDI out, or both.
+//
 // Real-time safe: no allocation, no locks. Plain C++ (no AudioToolbox), so it can be tested on the Mac
 // (see ios/Tests/Kernel).
 #pragma once
@@ -40,11 +42,20 @@ struct ClockInfo {
     bool changed = false;       // host transport state changed (start, stop, locate)
 };
 
+/// Where a lane's notes go (bit flags).
+enum LaneOutput : uint8_t {
+    kLaneOutputInternal = 1,  // the built-in voice
+    kLaneOutputMIDI = 2,      // MIDI out, on channel = lane
+    kLaneOutputBoth = 3,
+};
+
 /// Where the player's notes go. Called on the audio thread from inside fire() and begin().
 class PlayerOutput {
 public:
     virtual ~PlayerOutput() = default;
-    virtual void laneNoteOn(int lane, float note, float velocity) = 0;
+    /// A note on the built-in voice. durSeconds: how long it is held (its length times the lane's gate);
+    /// laneNoteOff comes at that time, or earlier on a stop or locate.
+    virtual void laneNoteOn(int lane, float note, float velocity, float durSeconds) = 0;
     virtual void laneNoteOff(int lane) = 0;
     /// One MIDI 1.0 message at an absolute sample time.
     virtual void laneMIDI(int64_t sampleTime, const uint8_t* bytes, int length) = 0;
@@ -69,7 +80,18 @@ public:
     /// The host provides a transport (so the internal Play does nothing).
     bool followsHost() const { return followsHost_.load(std::memory_order_relaxed); }
 
+    /// Where lane k's notes go (LaneOutput flags). Applies from the lane's next note; a note already
+    /// sounding ends where it started.
+    void setLaneOutput(int k, uint8_t mode) {
+        if (k >= 0 && k < DT_LANE_COUNT) laneOutput_[k].store(mode & kLaneOutputBoth, std::memory_order_relaxed);
+    }
+    uint8_t laneOutput(int k) const { return laneOutput_[k].load(std::memory_order_relaxed); }
+
     // --- Not real-time ---------------------------------------------------------------------------
+
+    PatternPlayer() {
+        for (auto& m : laneOutput_) m.store(kLaneOutputBoth, std::memory_order_relaxed);
+    }
 
     void init(double sampleRate, PlayerOutput* out) {
         sampleRate_ = sampleRate > 0 ? sampleRate : 44100.0;
@@ -83,12 +105,20 @@ public:
 
     // --- Real-time (audio thread) ----------------------------------------------------------------
 
+    /// The length of a 16th at the tempo in use (the host's, else the pattern's), as of the last begin().
+    double stepSeconds() const { return stepSeconds_; }
+
     void begin(const ClockInfo& clock, int64_t startSample, uint32_t frames) {
         start_ = startSample;
         frames_ = frames;
         count_ = 0;
         next_ = 0;
         followsHost_.store(clock.hasTransport, std::memory_order_relaxed);
+        {
+            const DTPattern& p = patterns_.current();
+            const double t = clock.hasTempo && clock.tempo > 0 ? clock.tempo : p.bpm > 0 ? double(p.bpm) : kDefaultTempo;
+            stepSeconds_ = 15.0 / t;
+        }
 
         const bool playing = clock.hasTransport ? clock.playing : internalPlaying();
         if (!playing) {
@@ -103,6 +133,7 @@ public:
         const DTPattern& p = patterns_.current();
         const double tempo = clock.hasTempo && clock.tempo > 0 ? clock.tempo
                            : p.bpm > 0 ? double(p.bpm) : kDefaultTempo;
+        stepSeconds_ = 15.0 / tempo;
         const bool hostBeat = clock.hasTransport && clock.hasBeat;
         if (!hostBeat && !playing_) internalBeat_ = 0.0;  // the internal clock starts at the top
         const double beat = hostBeat ? clock.beat : internalBeat_;
@@ -164,6 +195,7 @@ private:
     struct Pending {
         bool active = false;
         uint8_t note = 0;
+        bool midi = false; // a MIDI note-on went out: send its note-off
         int64_t off = 0;   // absolute sample time of the note-off
     };
 
@@ -188,25 +220,30 @@ private:
             const int bend = std::clamp(int(std::floor(8192.0 + (m - n) / kBendRange * 8192.0 + 0.5)), 0, 16383);
             const int vel = std::clamp(int(std::floor(st.velocity * 127.0f + 0.5f)), 1, 127);
             const uint8_t ch = uint8_t(k & 0x0F);
-
-            out_->laneNoteOn(k, m, st.velocity);
-            if (bend != bend_[k]) {
-                const uint8_t pb[3] = {uint8_t(0xE0 | ch), uint8_t(bend & 127), uint8_t(bend >> 7)};
-                out_->laneMIDI(t, pb, 3);
-                bend_[k] = bend;
-            }
-            const uint8_t on[3] = {uint8_t(0x90 | ch), uint8_t(n), uint8_t(vel)};
-            out_->laneMIDI(t, on, 3);
-
+            const uint8_t mode = laneOutput(k);
             const double gate = std::clamp(double(lane.gate), 0.0, 1.0);
             const int64_t len = std::max<int64_t>(1, std::llround(double(std::max<uint16_t>(st.length, 1)) * samplesPerStep_ * gate));
-            pending_[k] = Pending{true, uint8_t(n), t + len};
+
+            if (mode & kLaneOutputInternal) out_->laneNoteOn(k, m, st.velocity, float(double(len) / sampleRate_));
+            const bool midi = (mode & kLaneOutputMIDI) != 0;
+            if (midi) {
+                if (bend != bend_[k]) {
+                    const uint8_t pb[3] = {uint8_t(0xE0 | ch), uint8_t(bend & 127), uint8_t(bend >> 7)};
+                    out_->laneMIDI(t, pb, 3);
+                    bend_[k] = bend;
+                }
+                const uint8_t on[3] = {uint8_t(0x90 | ch), uint8_t(n), uint8_t(vel)};
+                out_->laneMIDI(t, on, 3);
+            }
+            pending_[k] = Pending{true, uint8_t(n), midi, t + len};
         }
     }
 
     void noteOff(int k, int64_t t) {
-        const uint8_t off[3] = {uint8_t(0x80 | (k & 0x0F)), pending_[k].note, 0};
-        out_->laneMIDI(t, off, 3);
+        if (pending_[k].midi) {
+            const uint8_t off[3] = {uint8_t(0x80 | (k & 0x0F)), pending_[k].note, 0};
+            out_->laneMIDI(t, off, 3);
+        }
         out_->laneNoteOff(k);
         pending_[k].active = false;
     }
@@ -247,6 +284,7 @@ private:
     double expectedBeat_ = 0.0;
     double internalBeat_ = 0.0;
     double samplesPerStep_ = 0.0;
+    double stepSeconds_ = 0.125;
     int64_t last_ = 0;          // last 16th played (absolute)
     bool hasLast_ = false;
 
@@ -262,6 +300,7 @@ private:
     Pending pending_[DT_LANE_COUNT];
     int bend_[DT_LANE_COUNT] = {};
 
+    std::atomic<uint8_t> laneOutput_[DT_LANE_COUNT];
     std::atomic<bool> internalPlaying_{false};
     std::atomic<int> playhead_{-1};
     std::atomic<bool> followsHost_{false};

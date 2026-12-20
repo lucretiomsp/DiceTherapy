@@ -1,5 +1,5 @@
-// TestToneVoice: Phase 1 monophonic test voice (DaisySP saw + ADSR). Until Phase 4 it also plays every
-// sequencer lane (play/release).
+// TestToneVoice: Phase 1 monophonic test voice (DaisySP saw + ADSR). It plays live MIDI input (the app's
+// keyboard, a host's keyboard); the sequencer lanes play the VoiceBank.
 // Keyboard: last-note priority, so releasing the newest key falls back to the previous held key.
 // Real-time safe: fixed-size note stack, no allocation.
 #pragma once
@@ -52,17 +52,6 @@ public:
         heldCount_ = 0;
         gate_ = false;
     }
-
-    /// Sequencer lanes (Phase 3): one note at a time, float (microtonal) pitch, no note stack.
-    void play(float note, float velocity) {
-        heldCount_ = 0;
-        velocity_ = velocity;
-        osc_.SetFreq(daisysp::mtof(note));
-        env_.Retrigger(false);
-        gate_ = true;
-    }
-
-    void release() { gate_ = false; }
 
     inline float process() {
         float e = env_.Process(gate_);

@@ -8,6 +8,8 @@
 #include "DTKernel.hpp"
 
 static_assert(AUParameterAddress(DTParameterAddressMasterGain) == AUParameterAddress(dt::kParamMasterGain), "parameter addresses must match");
+static_assert(int(DTLaneOutputInternal) == int(dt::kLaneOutputInternal) && int(DTLaneOutputMIDI) == int(dt::kLaneOutputMIDI) &&
+              int(DTLaneOutputBoth) == int(dt::kLaneOutputBoth), "lane output modes must match");
 
 namespace {
 
@@ -138,6 +140,21 @@ double hostTicksPerSecond() {
 - (void)setInternalTransportPlaying:(BOOL)playing { _kernel.player().setInternalPlaying(playing); }
 - (BOOL)followsHostTransport { return _kernel.player().followsHost(); }
 - (NSInteger)playheadStep { return _kernel.player().playhead(); }
+
+#pragma mark - Lanes
+
+static bool validLane(NSInteger lane) { return lane >= 0 && lane < DT_LANE_COUNT; }
+
+- (DTLaneOutput)outputForLane:(NSInteger)lane {
+    return validLane(lane) ? DTLaneOutput(_kernel.player().laneOutput(int(lane))) : DTLaneOutputBoth;
+}
+- (void)setOutput:(DTLaneOutput)output forLane:(NSInteger)lane {
+    if (validLane(lane)) _kernel.player().setLaneOutput(int(lane), uint8_t(output));
+}
+- (float)gainForLane:(NSInteger)lane { return validLane(lane) ? _kernel.mixer().laneGain(int(lane)) : 0; }
+- (void)setGain:(float)gain forLane:(NSInteger)lane { _kernel.mixer().setLaneGain(int(lane), gain); }
+- (float)panForLane:(NSInteger)lane { return validLane(lane) ? _kernel.mixer().lanePan(int(lane)) : 0; }
+- (void)setPan:(float)pan forLane:(NSInteger)lane { _kernel.mixer().setLanePan(int(lane), pan); }
 
 #pragma mark - Busses and capabilities
 

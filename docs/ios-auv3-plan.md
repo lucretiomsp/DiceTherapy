@@ -222,14 +222,43 @@ Notes from doing it:
 
 ### Phase 4: VoiceBank (DaisySP instruments)
 **Goal:** the 16 built-in voices, sounding close to the web app.
-- [ ] Implement the voices in section 3, one class per voice, common interface
-      `trigger(note, velocity, gateSamples)`, `release()`, `process()`.
-- [ ] Port envelope/cutoff numbers from `voices.js` / `drum-voices.js`; compare by ear side by side.
-- [ ] Mixer: per-lane gain/pan/mute, output mode, kick duck, master soft clip.
+- [x] Implement the voices, one class per voice, common interface
+      `trigger(note, velocity, durSeconds)`, `release()`, `render(out, n)` (block-wise rather than per sample).
+- [x] Port envelope/cutoff numbers from `voices.js` / `drum-voices.js`. (Done literally, see notes.)
+- [ ] Compare by ear side by side with the browser (`build/voices_demo.wav` from the voice test helps).
+- [x] Mixer: per-lane gain/pan/mute, output mode, kick duck, master soft clip.
 - [ ] CPU check on the oldest supported device (Instruments: Time Profiler); target well under 10%.
+      (On the Mac: all 16 lanes busy ≈ 1.1% of one core, idle ≈ 0.06%.)
 
 **Done when:** a pattern played in the AU sounds recognisably like the same pattern in the browser,
 with no clicks, dropouts or denormal CPU spikes.
+
+Notes from doing it:
+- **Literal ports, not the DaisySP models of section 3.** The web voices are oscillators, Web Audio biquads
+  and AudioParam envelopes (`setTargetAtTime`, ramps). So the kernel has those pieces instead:
+  `Automation.hpp` (a small AudioParam: set, linear/exponential ramp, target, cancel, in samples) and
+  `DspBits.hpp` (`Biquad` with Web Audio's formulas, including Q in dB for lowpass/highpass; noise; `Osc`).
+  Each voice in `MelodyVoices.hpp` / `DrumVoices.hpp` is then the JS function line by line, with the same
+  numbers. DaisySP is used for the band-limited oscillators only (its square is scaled back up from 0.707).
+  `AnalogBassDrum`, `HiHat` etc. stay an option for a later "alternative kit".
+- The whole note is scheduled at trigger, as in the web app: the player now passes the duration (length ×
+  gate) with the note. `release()` only matters for an early cut (stop, locate): it ends the note now, but
+  not before the web app's minimum length. Drums ignore it; the open hat is choked at its note's end.
+- Each lane is one note at a time, but has **4 instances** of its voice, so release tails ring under the next
+  note as they do in the browser (where every note has its own nodes). All busy: the oldest is taken.
+- The Mixer is `engine.js`: the MIX pans and sends, equal-power pan, the dotted-8th delay (feedback through a
+  2.6 kHz lowpass, time from the tempo), kick duck on the synth bus, drums × .95, master, a compressor with the
+  web app's settings (plus Chrome/Safari-style makeup gain), then a soft clip (linear to 0.8, never past 1).
+  The delay is kept: it is not a reverb, and part of the sound.
+- Mute/solo comes from the pattern's `audible` flag: a lane muted mid-note fades out in ~12 ms, as in the web.
+- **Output mode default is Both**, not Internal: there is no UI to switch it yet (Phase 5/6), and Phase 3's
+  MIDI out should keep working. Switch the default to Internal when the setting is saved and shown.
+  A note's MIDI note-off is still sent if the lane is switched away from MIDI while it sounds.
+- Live MIDI input (keyboards) still plays the Phase 1 test tone. Playing lane voices from MIDI channels is a
+  possible later feature (the voices already support it through `release()`).
+- Tests: `ios/Tests/Kernel/voice_bank_test.cpp` (automation, biquad responses, every voice sounds and stops,
+  no NaN/denormals, quarter-tone pitch, release cuts, fast retriggers, pan law, click-free mute, CPU), and it
+  writes `build/voices_demo.wav`: each lane alone for two bars, then all together.
 
 ### Phase 5: Parameters, state and presets
 **Goal:** hosts save and restore everything; automation works where it makes sense.

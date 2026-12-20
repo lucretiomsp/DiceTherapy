@@ -54,9 +54,13 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		08411CE20946FFEC842150DC /* DspBits.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DspBits.hpp; sourceTree = "<group>"; };
 		1400B479BEC0F132574FE22C /* PatternExchange.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = PatternExchange.hpp; sourceTree = "<group>"; };
 		17FE874178275FC3D3EA6D72 /* oscillator.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = oscillator.cpp; sourceTree = "<group>"; };
+		24DE474AB18A564B82F2014C /* VoiceBank.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = VoiceBank.hpp; sourceTree = "<group>"; };
+		25DB15D7710F10C9166A1904 /* DrumVoices.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DrumVoices.hpp; sourceTree = "<group>"; };
 		27AEB841DC9F7CB8E5718A94 /* DiceTherapyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiceTherapyApp.swift; sourceTree = "<group>"; };
+		2A46FA211CED913E6CB2EB45 /* MelodyVoices.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MelodyVoices.hpp; sourceTree = "<group>"; };
 		2DBCC2B1007A5A1ACF23008A /* DiceSequencer */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DiceSequencer; path = Packages/DiceSequencer; sourceTree = SOURCE_ROOT; };
 		3B8C0753EBACF0EF8D28CDB5 /* dsp.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = dsp.h; sourceTree = "<group>"; };
 		3F0EE52A7C39C56D79360B56 /* DTKernel.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = DTKernel.hpp; sourceTree = "<group>"; };
@@ -67,11 +71,13 @@
 		5BD996E267701E91000F55AD /* DiceTherapy.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = DiceTherapy.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		64E0F8943A30E46973743F60 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		8392F0F7AEBD816BAFDB03F1 /* AudioUnitViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioUnitViewController.swift; sourceTree = "<group>"; };
+		8758AB65281B3A0352927203 /* Mixer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Mixer.hpp; sourceTree = "<group>"; };
 		8FE694CA73AA1EBB3AFF658A /* DTAudioUnit.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DTAudioUnit.h; sourceTree = "<group>"; };
 		933D8C769769ADD0CDF48704 /* PatternPlayer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = PatternPlayer.hpp; sourceTree = "<group>"; };
 		982C79F95C5FC0E1D1F6DD88 /* TestToneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestToneView.swift; sourceTree = "<group>"; };
 		A13232E66F17B9D506A770A5 /* adsr.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = adsr.cpp; sourceTree = "<group>"; };
 		A63B4877A62FAF9728DC0103 /* VirtualMIDIOut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMIDIOut.swift; sourceTree = "<group>"; };
+		AFB021FFDE24CA96A194D886 /* Automation.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Automation.hpp; sourceTree = "<group>"; };
 		B17421A8BEFB558969930917 /* AudioUnitInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioUnitInfo.swift; sourceTree = "<group>"; };
 		BEFB9080299DD347F044B2F3 /* SequencerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SequencerView.swift; sourceTree = "<group>"; };
 		C759955DDC9DD2E165BA0431 /* AudioHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioHost.swift; sourceTree = "<group>"; };
@@ -207,10 +213,16 @@
 		E32C80456803990FA1FF04BD /* Kernel */ = {
 			isa = PBXGroup;
 			children = (
+				AFB021FFDE24CA96A194D886 /* Automation.hpp */,
+				25DB15D7710F10C9166A1904 /* DrumVoices.hpp */,
+				08411CE20946FFEC842150DC /* DspBits.hpp */,
 				3F0EE52A7C39C56D79360B56 /* DTKernel.hpp */,
+				2A46FA211CED913E6CB2EB45 /* MelodyVoices.hpp */,
+				8758AB65281B3A0352927203 /* Mixer.hpp */,
 				1400B479BEC0F132574FE22C /* PatternExchange.hpp */,
 				933D8C769769ADD0CDF48704 /* PatternPlayer.hpp */,
 				CD0C0021EE2BCB65A3833BE5 /* TestToneVoice.hpp */,
+				24DE474AB18A564B82F2014C /* VoiceBank.hpp */,
 			);
 			path = Kernel;
 			sourceTree = "<group>";

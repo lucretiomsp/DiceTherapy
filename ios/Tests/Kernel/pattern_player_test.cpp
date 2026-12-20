@@ -42,7 +42,8 @@ struct Recorder : PlayerOutput {
     std::vector<Msg> midi;
     int ons[DT_LANE_COUNT] = {};
     int offs[DT_LANE_COUNT] = {};
-    void laneNoteOn(int lane, float, float) override { ++ons[lane]; }
+    float lastDur[DT_LANE_COUNT] = {};
+    void laneNoteOn(int lane, float, float, float dur) override { ++ons[lane]; lastDur[lane] = dur; }
     void laneNoteOff(int lane) override { ++offs[lane]; }
     void laneMIDI(int64_t t, const uint8_t* b, int len) override {
         midi.push_back({t, b[0], uint8_t(len > 1 ? b[1] : 0), uint8_t(len > 2 ? b[2] : 0)});
@@ -298,6 +299,38 @@ void testMutedLanesAndSilentPattern() {
     CHECK(e.player->playhead() == -1, "no playhead without a pattern");
 }
 
+void testLaneOutputModes() {
+    std::printf("lane output modes: internal / MIDI / both, duration to the voice\n");
+    Rig r;
+    auto p = emptyPattern(16, 120);
+    for (int k = 0; k < 3; ++k) setNote(*p, k, 0, 60.5f, 2);
+    p->lanes[0].gate = 0.5f;
+    r.publish(*p);
+    r.player->setLaneOutput(0, kLaneOutputBoth);
+    r.player->setLaneOutput(1, kLaneOutputInternal);
+    r.player->setLaneOutput(2, kLaneOutputMIDI);
+    r.player->setInternalPlaying(true);
+    r.run(kStep * 3, 480);
+    CHECK(r.out.ons[0] == 1 && r.out.of(0x90, 0).size() == 1, "both: voice and MIDI");
+    CHECK(std::fabs(r.out.lastDur[0] - float(kStep) / float(kRate)) < 1e-4f, "dur: 2 steps x gate .5 = %f s", r.out.lastDur[0]);
+    CHECK(r.out.ons[1] == 1, "internal: voice");
+    CHECK(r.out.of(0x90, 1).empty() && r.out.of(0xE0, 1).empty() && r.out.of(0x80, 1).empty(), "internal: no note, bend or note-off");
+    CHECK(r.out.ons[2] == 0, "MIDI: no voice");
+    CHECK(r.out.of(0x90, 2).size() == 1 && r.out.of(0x80, 2).size() == 1 && r.out.of(0xE0, 2).size() == 1, "MIDI: note, bend, off");
+    CHECK(r.player->stepSeconds() == 0.125, "step at 120 BPM: %f", r.player->stepSeconds());
+
+    // Switching a lane to Internal while its MIDI note sounds still ends that note.
+    Rig s;
+    auto q = emptyPattern(16, 120);
+    setNote(*q, 3, 0, 62, 4);
+    s.publish(*q);
+    s.player->setInternalPlaying(true);
+    s.run(kStep, 500);
+    s.player->setLaneOutput(3, kLaneOutputInternal);
+    s.run(kStep * 4, 500);
+    CHECK(s.out.of(0x90, 3).size() == 1 && s.out.of(0x80, 3).size() == 1, "note-off after the switch");
+}
+
 void testExchange() {
     std::printf("pattern exchange: newest wins, nothing torn\n");
     auto x = std::make_unique<PatternExchange>();
@@ -322,6 +355,7 @@ int main() {
     testHostTransport();
     testTempoChangeAndSwap();
     testMutedLanesAndSilentPattern();
+    testLaneOutputModes();
     if (failures) {
         std::printf("%d failure(s)\n", failures);
         return 1;

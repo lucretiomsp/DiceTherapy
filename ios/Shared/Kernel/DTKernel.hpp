@@ -14,8 +14,10 @@
 #include <cstdint>
 #include <vector>
 
+#include "Mixer.hpp"
 #include "PatternPlayer.hpp"
 #include "TestToneVoice.hpp"
+#include "VoiceBank.hpp"
 
 namespace dt {
 
@@ -37,12 +39,18 @@ public:
         channelCount_ = std::max(1, channelCount);
         maxFrames_ = maxFrames;
         scratch_.assign(size_t(channelCount_) * maxFrames, 0.0f);
+        left_.assign(maxFrames, 0.0f);
+        right_.assign(maxFrames, 0.0f);
+        live_.assign(maxFrames, 0.0f);
         voice_.init(float(sampleRate));
-        for (auto& v : laneVoices_) v.init(float(sampleRate));
+        bank_.init(float(sampleRate));
+        mixer_.init(sampleRate, maxFrames);
         player_.init(sampleRate, this);
     }
 
-    void deallocate() { scratch_.clear(); scratch_.shrink_to_fit(); }
+    void deallocate() {
+        for (auto* v : {&scratch_, &left_, &right_, &live_}) { v->clear(); v->shrink_to_fit(); }
+    }
 
     void setMIDIOutput(MIDIOutputFn fn, void* context) {
         midiOutContext_ = context;
@@ -58,8 +66,10 @@ public:
         return 0.0f;
     }
 
-    /// Pattern handover, internal transport, playhead: see PatternPlayer.
+    /// Pattern handover, internal transport, playhead, lane output modes: see PatternPlayer.
     PatternPlayer& player() { return player_; }
+    /// Lane gain and pan: see Mixer.
+    Mixer& mixer() { return mixer_; }
 
     // --- Real-time (audio thread) ---------------------------------------------------------------
 
@@ -73,6 +83,7 @@ public:
 
         const AUEventSampleTime start = AUEventSampleTime(timestamp->mSampleTime);
         player_.begin(clock, start, frameCount);
+        mixer_.setStepSeconds(player_.stepSeconds());
         AUAudioFrameCount done = 0;
         const AURenderEvent* ev = events;
 
@@ -96,8 +107,11 @@ public:
 private:
     // --- PlayerOutput (called by the player on the audio thread) ---------------------------------
 
-    void laneNoteOn(int lane, float note, float velocity) override { laneVoices_[lane].play(note, velocity); }
-    void laneNoteOff(int lane) override { laneVoices_[lane].release(); }
+    void laneNoteOn(int lane, float note, float velocity, float durSeconds) override {
+        bank_.trigger(lane, note, velocity, durSeconds);
+        if (lane == kLaneKick) mixer_.duck();
+    }
+    void laneNoteOff(int lane) override { bank_.release(lane); }
     void laneMIDI(int64_t sampleTime, const uint8_t* bytes, int length) override { sendMIDI(sampleTime, 0, bytes, length); }
 
     void sendMIDI(AUEventSampleTime t, uint8_t cable, const uint8_t* bytes, int length) {
@@ -145,29 +159,29 @@ private:
 
     void render(AudioBufferList* out, AUAudioFrameCount offset, AUAudioFrameCount frames) {
         if (frames == 0) return;
-        const float gain = masterGain_.load(std::memory_order_relaxed) * kHeadroom;
-        float* ch0 = static_cast<float*>(out->mBuffers[0].mData) + offset;
-        for (AUAudioFrameCount i = 0; i < frames; ++i) {
-            float lanes = 0.0f;
-            for (auto& v : laneVoices_) lanes += v.process();
-            ch0[i] = std::tanh((voice_.process() + lanes * kLaneGain) * gain);
-        }
-        for (UInt32 c = 1; c < out->mNumberBuffers; ++c) {
+        const int n = int(frames);
+        for (int i = 0; i < n; ++i) live_[i] = voice_.process() * kLiveGain;
+        mixer_.render(bank_, player_.patterns().current().lanes, masterGain_.load(std::memory_order_relaxed),
+                      live_.data(), left_.data(), right_.data(), n);
+        // Stereo out; a mono host gets the left channel, extra channels alternate left / right.
+        for (UInt32 c = 0; c < out->mNumberBuffers; ++c) {
             float* ch = static_cast<float*>(out->mBuffers[c].mData) + offset;
-            std::copy(ch0, ch0 + frames, ch);
+            const float* src = (c % 2 == 0 || out->mNumberBuffers == 1) ? left_.data() : right_.data();
+            std::copy(src, src + n, ch);
         }
     }
 
-    static constexpr float kHeadroom = 0.4f;
-    static constexpr float kLaneGain = 0.3f;  // 16 test tones at once: keep the sum out of hard clipping
+    static constexpr float kLiveGain = 0.25f;  // the test tone (live MIDI input), next to the voices
 
     double sampleRate_ = 44100.0;
     int channelCount_ = 2;
     AUAudioFrameCount maxFrames_ = 0;
     std::vector<float> scratch_;
+    std::vector<float> left_, right_, live_;
 
-    TestToneVoice voice_;                       // live MIDI input (the app's keyboard, a host's keyboard)
-    TestToneVoice laneVoices_[DT_LANE_COUNT];   // Phase 3 stand-in for the VoiceBank: one test tone per lane
+    TestToneVoice voice_;   // live MIDI input (the app's keyboard, a host's keyboard)
+    VoiceBank bank_;        // the 16 lane instruments
+    Mixer mixer_;
     PatternPlayer player_;
     std::atomic<float> masterGain_{0.8f};
 

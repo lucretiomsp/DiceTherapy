@@ -1,9 +1,9 @@
 # DiceTherapy for iOS (AUv3)
 
 AUv3 instrument (`aumu`) with MIDI output, plus a container app that plays it on its own.
-The full plan is in [`../docs/ios-auv3-plan.md`](../docs/ios-auv3-plan.md). **Current state: Phase 3** (rolled
-patterns play in time with the host or the app's own clock, and go out as MIDI. Every lane still plays the
-Phase 1 test tone until the VoiceBank in Phase 4).
+The full plan is in [`../docs/ios-auv3-plan.md`](../docs/ios-auv3-plan.md). **Current state: Phase 4** (rolled
+patterns play in time with the host or the app's own clock on the 16 built-in voices, ported from the web app,
+and go out as MIDI. Live MIDI input still plays the Phase 1 test tone).
 
 ## Layout
 
@@ -14,12 +14,14 @@ App/                   container app: AVAudioSession, AVAudioEngine hosting the 
 AUExtension/           extension: Info.plist (AudioComponents) + AudioUnitViewController (AU factory + view)
 Shared/
   AudioUnit/           DTAudioUnit (ObjC++ AUAudioUnit), AudioUnitInfo.swift (component description)
-  Kernel/              C++ real-time code: DTKernel (events, render), PatternPlayer (clock, steps, MIDI out),
-                       PatternExchange (lock-free pattern handover), TestToneVoice
+  Kernel/              C++ real-time code: DTKernel (events, render), PatternPlayer (clock, steps, MIDI out,
+                       lane output modes), PatternExchange (lock-free pattern handover), VoiceBank (16 lanes x 4
+                       instances) with MelodyVoices / DrumVoices (ports of js/audio), Mixer (pan, sends, delay,
+                       duck, compressor), Automation + DspBits (Web Audio-like envelopes, biquad), TestToneVoice
   DSP/daisysp/         vendored DaisySP files (MIT); see VENDORED.md for the commit
 UI/                    SwiftUI views shared by app and extension: TestToneView (volume), SequencerView
                        (SequencerModel owns the Session: Roll, Play/Stop, tempo, playhead)
-Tests/Kernel/          PatternPlayer tests, plain C++, run on the Mac
+Tests/Kernel/          PatternPlayer and VoiceBank/Mixer tests, plain C++, run on the Mac
 Packages/DiceSequencer/
   Sources/DTPattern/   DTPattern.h: the flat pattern (plain C) the kernel plays; filled by Session
   Sources/DiceSequencer/
@@ -96,6 +98,15 @@ cd ios && mkdir -p build && clang++ -std=c++17 -O1 -Wall -Wextra -IShared/Kernel
   -o build/pattern_player_test && build/pattern_player_test
 ```
 
+The voices, the mixer and their DSP pieces too (DaisySP's oscillator is compiled in). The test also prints the
+render speed and writes `build/voices_demo.wav`: each lane alone for two bars, then all together.
+
+```sh
+cd ios && clang++ -std=c++17 -O2 -Wall -Wextra -IShared/Kernel -IShared/DSP/daisysp -IShared/DSP/daisysp/Utility \
+  -IPackages/DiceSequencer/Sources/DTPattern/include Tests/Kernel/voice_bank_test.cpp \
+  Shared/DSP/daisysp/Synthesis/oscillator.cpp -o build/voice_bank_test && build/voice_bank_test
+```
+
 ## Running on a device
 
 To run on a device, open `DiceTherapy.xcodeproj` and select the **DiceTherapy** scheme. Xcode 15.4 first
@@ -123,3 +134,13 @@ asks you to install the iOS 17.5 platform (Settings > Platforms). Run the app on
 3. **MIDI out:** route "DiceTherapy Out" to a multitimbral synth or several synths on channels 1–16. With a
    microtonal scale (24-TET, Partch JI), notes carry a pitch bend: the receiving synth needs its bend range at ±2
    semitones, which DiceTherapy sends as RPN 0 on every start.
+
+## Phase 4 test on the device
+
+1. **App:** Roll, then Play. Each lane now has its own instrument, as in the browser: saw bass, square, triangle lead
+   (vibrato on long notes), FM bell, acid, pluck, pad, organ, and the synthesised kit. The kick ducks the synths, and
+   the dotted-8th delay follows the tempo. Roll the same kind of pattern in the browser and compare by ear.
+2. **No clicks or dropouts** at small buffer sizes (AUM at 64–128 frames), and none when stopping mid-note.
+3. **CPU:** Instruments' Time Profiler on the oldest supported device, all 16 lanes busy: well under 10%.
+4. **Output modes** (`-[DTAudioUnit setOutput:forLane:]`, no UI yet): a lane set to MIDI plays only on MIDI out,
+   one set to Internal sends no MIDI. Default: Both.
