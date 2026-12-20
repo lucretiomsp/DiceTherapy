@@ -17,6 +17,7 @@ with a goal, tasks, and a "done when" check.
 | AU type | **`aumu` instrument with MIDI output** | Built-in sound, so there is something to hear when nothing is connected; MIDI out drives other synths in AUM, Loopy Pro, Drambo... |
 | Per-lane output | **Internal / MIDI / Both** (default Internal) | Lets users replace any built-in voice with an external synth. |
 | UI | **SwiftUI**, shared by the app and the extension | Native, works in the AU view's size limits. |
+| Orientation | **Landscape-first** (see "Layout and orientation" below) | 16 lanes of steps fit a wide screen; the web's desktop layout is the main design. |
 | Sequencer logic | **Port to Swift** (not real-time; runs off the audio thread) | Pattern generation happens on a dice roll or an edit, never per sample. |
 | Standalone | Container app hosts its own AU in-process with **AVAudioEngine** and an internal clock | The app plays on its own, like the web version. |
 
@@ -84,6 +85,23 @@ Facts to keep from the web app:
 - Lane k goes out on **MIDI channel k** (`MIDI_CH`). Drums all use note 48 (`DRUM_NOTE`, C3 with C4 = 60).
 - Tunings are microtonal: the web app sends **per-channel pitch bend** (with an RPN bend-range setup).
   Internal voices take a **float note** directly; MIDI out keeps the pitch-bend approach.
+
+### Layout and orientation (landscape-first)
+The **wide layout** (sidebar beside the lanes, the web's desktop layout) is the main design. What can be
+locked is locked; what cannot is handled by layouting **by the size the view gets, never by orientation**.
+
+| Where | Orientation | Why |
+|---|---|---|
+| iPhone app | **Landscape only** (`App/Info.plist`) | The phone can be locked, and the grid needs the width. |
+| iPad app | All orientations | iPadOS is moving away from locked, full-screen-only apps; windows are resizable. |
+| AU extension | Whatever the host gives | Rotation never reaches a plugin: AUM, Loopy Pro, GarageBand decide the view's size. Preferred size **960 × 540**; every offered view configuration is accepted. |
+
+Layouts (`UI/MainView.swift`):
+- **wide** (≥ 640 pt): the main design. 640 so every iPhone in landscape gets it, even the SE (667 pt);
+  notched phones lose ~50–60 pt a side to the safe area. The sidebar is 260 pt below 820 pt of width
+  (HeroView in its compact form), so the lanes keep at least 2 beats per row; 300–360 pt above.
+- **compact** (narrower): iPad portrait split view, narrow AU windows.
+- **strip** (< 260 pt high): Loopy Pro widgets, docked AU views.
 
 ---
 
@@ -311,13 +329,16 @@ Notes from doing it:
       meters: the web app has none.)
 - [x] Haptics on the dice roll; dark (always, as the web); Dynamic Type where it fits.
 - [x] Copy as Coypu (`export/coypu.js`), moved here from Phase 7: it is one of the web app's functions.
-- [ ] On-device check: the three layouts in the app, AUM and Loopy Pro; touch editing; VoiceOver.
+- [x] Landscape-first (see "Layout and orientation" in section 2): iPhone app landscape only, wide threshold
+      700 → 640 pt, narrower sidebar on phones, AU preferred size 480 × 640 → 960 × 540.
+- [ ] On-device check: the three layouts in the app, AUM and Loopy Pro; touch editing; VoiceOver;
+      the wide layout on the smallest phone in landscape (iPhone SE) and with the notch on either side.
 
 **Done when:** everything the web app does is reachable by touch in AUM and in the standalone app.
 
 Notes from doing it:
-- **One UI, three layouts** (`UI/MainView.swift`, by the size the view gets, not the device): **wide** (≥ 700 pt) is the
-  web's desktop layout, a sidebar (transport, hero, slots, settings, output) beside the scrolling lanes; **compact**
+- **One UI, three layouts** (`UI/MainView.swift`, by the size the view gets, not the device): **wide** (≥ 640 pt; was
+  700 before going landscape-first) is the main design, the web's desktop layout, a sidebar (transport, hero, slots, settings, output) beside the scrolling lanes; **compact**
   (narrower) has a top strip (die, scale, Play, Regenerate, undo keys) and switches between Lanes and Setup;
   **strip** (< 260 pt high, e.g. Loopy Pro widgets) shows the die, transport and the 16 slots only. The AU accepts every
   view configuration the host offers (`supportedViewConfigurations`); its preferred size is 960 × 540 (landscape-first).

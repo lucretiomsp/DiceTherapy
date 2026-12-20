@@ -48,13 +48,21 @@ struct Recorder : PlayerOutput {
     void laneMIDI(int64_t t, const uint8_t* b, int len) override {
         midi.push_back({t, b[0], uint8_t(len > 1 ? b[1] : 0), uint8_t(len > 2 ? b[2] : 0)});
     }
+    std::vector<Msg> clock;  // MIDI clock, kept apart as the kernel does (its own cable)
+    void clockMIDI(int64_t t, uint8_t status) override { clock.push_back({t, status, 0, 0}); }
+    std::vector<Msg> clockOf(uint8_t status) const {
+        std::vector<Msg> r;
+        for (auto& m : clock)
+            if (m.b0 == status) r.push_back(m);
+        return r;
+    }
     std::vector<Msg> of(int status, int channel = -1) const {
         std::vector<Msg> r;
         for (auto& m : midi)
             if (m.status() == status && (channel < 0 || m.channel() == channel)) r.push_back(m);
         return r;
     }
-    void clear() { midi.clear(); }
+    void clear() { midi.clear(); clock.clear(); }
 };
 
 constexpr double kRate = 48000.0;
@@ -438,6 +446,95 @@ void testStartOnBar() {
           on.empty() ? -1LL : (long long)((on.front().t - start) / kStep));
 }
 
+void testClockOut() {
+    std::printf("clock out: 24 ppqn on the step grid, Start before the first clock, Stop after the last\n");
+    {
+        Rig off;  // off by default
+        off.publish(*emptyPattern(16, 120));
+        off.player->setInternalPlaying(true);
+        off.run(kStep * 4, 500);
+        CHECK(off.out.clock.empty(), "no clock unless switched on (%zu)", off.out.clock.size());
+    }
+    for (uint32_t frames : {64u, 500u, 1024u, 4096u}) {
+        Rig r;
+        r.publish(*emptyPattern(16, 120));
+        r.player->setClockOut(true);
+        r.run(kStep * 2, frames);
+        CHECK(r.out.clock.empty(), "frames %u: no clock while stopped", frames);
+
+        r.player->setInternalPlaying(true);
+        const int64_t t0 = r.sample;
+        r.run(kStep * 32, frames);  // two bars (whole buffers: may run a little into step 32)
+        const auto& ck = r.out.clock;
+        const auto ticks = r.out.clockOf(0xF8);
+        const int64_t steps = (r.sample - t0 + kStep - 1) / kStep;  // steps begun
+        CHECK(!ck.empty() && ck[0].b0 == 0xFA && ck[0].t == t0, "frames %u: Start first, at the first step", frames);
+        CHECK(r.out.clockOf(0xFA).size() == 1, "frames %u: one Start", frames);
+        CHECK(int64_t(ticks.size()) == steps * 6, "frames %u: %zu clocks for %lld steps", frames, ticks.size(), (long long)steps);
+        bool spaced = !ticks.empty() && ticks[0].t == t0;
+        for (size_t i = 1; i < ticks.size(); ++i) spaced = spaced && ticks[i].t - ticks[i - 1].t == kStep / 6;
+        CHECK(spaced, "frames %u: clocks 1000 samples apart from the first step", frames);
+        CHECK(r.out.midi.size() == 16 * 6, "frames %u: only the RPNs on the note cable (%zu)", frames, r.out.midi.size());
+
+        r.player->setInternalPlaying(false);
+        r.render(frames);
+        const auto stops = r.out.clockOf(0xFC);
+        CHECK(stops.size() == 1 && r.out.clock.back().b0 == 0xFC, "frames %u: one Stop, last", frames);
+        CHECK(!stops.empty() && stops[0].t > ticks.back().t, "frames %u: Stop after the last clock", frames);
+
+        r.out.clear();
+        r.render(frames);
+        CHECK(r.out.clock.empty(), "frames %u: nothing after Stop", frames);
+        r.player->setInternalPlaying(true);
+        r.run(kStep, frames);
+        CHECK(!r.out.clock.empty() && r.out.clock[0].b0 == 0xFA && !stops.empty() && r.out.clock[0].t > stops[0].t,
+              "frames %u: Start again on restart, after the Stop", frames);
+    }
+}
+
+void testClockJoinsOnBar() {
+    std::printf("clock out: switched on while playing joins on the bar line; off sends Stop\n");
+    Rig r;
+    r.publish(*emptyPattern(16, 120));
+    r.player->setInternalPlaying(true);
+    const int64_t t0 = r.sample;
+    r.run(kStep * 5, 500);
+    r.player->setClockOut(true);
+    r.run(kStep * 15, 500);  // to step 20
+    auto starts = r.out.clockOf(0xFA);
+    auto ticks = r.out.clockOf(0xF8);
+    CHECK(starts.size() == 1 && starts[0].t == t0 + 16 * kStep, "Start on step 16 (at %lld)",
+          starts.empty() ? -1LL : (long long)((starts[0].t - t0) / kStep));
+    CHECK(!ticks.empty() && ticks.front().t == t0 + 16 * kStep, "first clock on step 16");
+
+    r.player->setClockOut(false);
+    r.run(kStep * 4, 500);
+    const auto stops = r.out.clockOf(0xFC);
+    const size_t n = ticks.size();
+    ticks = r.out.clockOf(0xF8);
+    CHECK(ticks.size() == n, "no clocks after switching off (%zu, was %zu)", ticks.size(), n);
+    CHECK(stops.size() == 1 && stops[0].t > ticks.back().t, "Stop after the last clock");
+    CHECK(r.out.clock.back().b0 == 0xFC, "Stop is the last clock message");
+}
+
+void testClockNotWithHost() {
+    std::printf("clock out: silent when a host transport runs\n");
+    Rig r;
+    r.publish(*emptyPattern(16, 120));
+    r.player->setClockOut(true);
+    ClockInfo c;
+    c.hasTransport = c.hasTempo = c.hasBeat = true;
+    c.tempo = 120;
+    c.playing = c.changed = true;
+    for (int i = 0; i < 200; ++i) {
+        r.render(512, c);
+        c.changed = false;
+        c.beat += 512 * 2.0 / kRate;
+    }
+    CHECK(!r.out.of(0xB0).empty(), "the host transport plays");
+    CHECK(r.out.clock.empty(), "no clock with a host (%zu)", r.out.clock.size());
+}
+
 void testExchange() {
     std::printf("pattern exchange: newest wins, nothing torn\n");
     auto x = std::make_unique<PatternExchange>();
@@ -484,6 +581,9 @@ int main() {
     testMutedLanesAndSilentPattern();
     testLaneOutputModes();
     testStartOnBar();
+    testClockOut();
+    testClockJoinsOnBar();
+    testClockNotWithHost();
     if (failures) {
         std::printf("%d failure(s)\n", failures);
         return 1;

@@ -56,6 +56,10 @@ typedef void (^DTHostTimeMIDIOutputBlock)(uint64_t hostTime, uint8_t cable, NSIn
 /// Known once the AU renders.
 @property (nonatomic, readonly) BOOL followsHostTransport;
 
+/// MIDI clock out (24 ppqn, Start on a bar line, Stop) with the internal transport, on cable 1 of
+/// hostTimeMIDIOutputBlock (notes are on cable 0). For the standalone app; never sent to a host. Off by default.
+@property (nonatomic) BOOL MIDIClockOut;
+
 /// The pattern step heard now, -1 when stopped. Cheap: poll it from a timer.
 @property (nonatomic, readonly) NSInteger playheadStep;
 
@@ -90,6 +94,7 @@ typedef void (^DTHostTimeMIDIOutputBlock)(uint64_t hostTime, uint8_t cable, NSIn
 @property (nonatomic, copy, nullable) DTHostTimeMIDIOutputBlock hostTimeMIDIOutputBlock;
 
 /// Added to the host times given to hostTimeMIDIOutputBlock, so MIDI lands with the audio (the output latency).
+/// Can be changed while rendering (e.g. after a route change). Main thread.
 @property (nonatomic) NSTimeInterval hostTimeMIDIOutputLatency;
 
 @end

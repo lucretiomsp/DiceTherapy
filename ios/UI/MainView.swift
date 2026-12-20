@@ -13,6 +13,8 @@ struct MainView: View {
     @ObservedObject var model: SequencerModel
     /// where MIDI goes: the app's virtual source, or the host's routing
     let midiDestination: String
+    /// the app's MIDI port menus; nil in a host
+    var ports: MIDIPortSettings? = nil
     /// an error from the app's audio engine, shown on top; nil when all is well
     var status: String?
 
@@ -73,7 +75,7 @@ struct MainView: View {
                     Panel { HeroView(model: model, compact: side < 300) }
                     Panel { SlotsPanel(model: model) }
                     Panel { ControlsPanel(model: model) }
-                    Panel { OutputPanel(model: model, midiDestination: midiDestination) }
+                    Panel { OutputPanel(model: model, midiDestination: midiDestination, ports: ports) }
                 }
                 .padding(14)
             }
@@ -114,7 +116,7 @@ struct MainView: View {
                         Panel { HeroView(model: model, compact: size.width < 400) }
                         Panel { SlotsPanel(model: model) }
                         Panel { ControlsPanel(model: model) }
-                        Panel { OutputPanel(model: model, midiDestination: midiDestination) }
+                        Panel { OutputPanel(model: model, midiDestination: midiDestination, ports: ports) }
                     }
                     .padding(12)
                 }

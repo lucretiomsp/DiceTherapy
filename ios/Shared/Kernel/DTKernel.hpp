@@ -37,8 +37,11 @@ enum LaneParam : AUParameterAddress {
 
 /// Called for every MIDI event the kernel sends out: the sequencer lanes, and live MIDI input passed through.
 /// `context` is whatever was given to setMIDIOutput (the AU wires it to the host's MIDIOutputEventBlock).
+/// Cable 0: notes (and live input); kClockCable: MIDI clock (PatternPlayer::setClockOut), so the app can send it
+/// to a port of its own. Hosts get cable 0 only.
 using MIDIOutputFn = void (*)(void* context, AUEventSampleTime sampleTime, uint8_t cable,
                               const uint8_t* bytes, int length);
+constexpr uint8_t kClockCable = 1;
 
 class DTKernel : private PlayerOutput {
 public:
@@ -152,6 +155,7 @@ private:
     }
     void laneNoteOff(int lane) override { bank_.release(lane); }
     void laneMIDI(int64_t sampleTime, const uint8_t* bytes, int length) override { sendMIDI(sampleTime, 0, bytes, length); }
+    void clockMIDI(int64_t sampleTime, uint8_t status) override { sendMIDI(sampleTime, kClockCable, &status, 1); }
 
     void sendMIDI(AUEventSampleTime t, uint8_t cable, const uint8_t* bytes, int length) {
         if (auto fn = midiOut_.load(std::memory_order_acquire)) fn(midiOutContext_, t, cable, bytes, length);

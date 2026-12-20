@@ -3,6 +3,8 @@
   "minReader": 5,
   "writtenBy": "v0.8.7",
   "conversationOrder": [
+    "conv_563lofj0e",
+    "conv_oksps5f76",
     "conv_2pfdr04xd",
     "conv_ahuwkakjc",
     "conv_stdi0naz2",
@@ -15,7 +17,7 @@
     "conv_urr8f577p",
     "conv_cp613ivef"
   ],
-  "activeConversationId": "conv_2pfdr04xd",
+  "activeConversationId": "conv_563lofj0e",
   "messageHistory": [
     {
       "content": "we must clean up this mess. everything lives inside html. we need separate files for html and css and js. js probably many file. act as a senior developer with knowledge of Design Patterns",
@@ -287,6 +289,22 @@
     },
     {
       "content": "only via cable?",
+      "attachments": []
+    },
+    {
+      "content": "phase 7?",
+      "attachments": []
+    },
+    {
+      "content": "the ios code is not in github",
+      "attachments": []
+    },
+    {
+      "content": "still",
+      "attachments": []
+    },
+    {
+      "content": "so now ok?",
       "attachments": []
     }
   ],

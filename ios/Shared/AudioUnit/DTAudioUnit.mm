@@ -3,6 +3,8 @@
 #import <AVFoundation/AVFoundation.h>
 #include <mach/mach_time.h>
 
+#include <algorithm>
+#include <atomic>
 #include <cstring>
 
 #include "DTKernel.hpp"
@@ -26,7 +28,7 @@ struct MIDIOutBox {
     AUMIDIOutputEventBlock block = nil;
     DTHostTimeMIDIOutputBlock hostTimeBlock = nil;
     double ticksPerSample = 0;        // host-time ticks per sample
-    uint64_t latencyTicks = 0;
+    std::atomic<uint64_t> latencyTicks{0};  // set from the main thread (route changes), read while rendering
 
     AUEventSampleTime bufferSampleTime = 0;
     uint64_t bufferHostTime = 0;      // 0: the timestamp had no host time
@@ -38,10 +40,10 @@ void sendMIDI(void* context, AUEventSampleTime sampleTime, uint8_t cable, const 
         uint64_t hostTime = 0;
         if (box->bufferHostTime != 0) {
             const double ticks = double(sampleTime - box->bufferSampleTime) * box->ticksPerSample;
-            hostTime = box->bufferHostTime + box->latencyTicks + uint64_t(std::max(0.0, ticks));
+            hostTime = box->bufferHostTime + box->latencyTicks.load(std::memory_order_relaxed) + uint64_t(std::max(0.0, ticks));
         }
         box->hostTimeBlock(hostTime, cable, length, bytes);
-    } else if (box->block) {
+    } else if (box->block && cable == 0) {  // a host has one MIDI output ("DiceTherapy Out") and its own clock
         box->block(sampleTime, cable, length, bytes);
     }
 }
@@ -180,7 +182,15 @@ double hostTicksPerSecond() {
 - (BOOL)internalTransportPlaying { return _kernel.player().internalPlaying(); }
 - (void)setInternalTransportPlaying:(BOOL)playing { _kernel.player().setInternalPlaying(playing); }
 - (BOOL)followsHostTransport { return _kernel.player().followsHost(); }
+- (BOOL)MIDIClockOut { return _kernel.player().clockOut(); }
+- (void)setMIDIClockOut:(BOOL)on { _kernel.player().setClockOut(on); }
 - (NSInteger)playheadStep { return _kernel.player().playhead(); }
+
+/// Also usable while rendering: the app sets it again after a route change (a new output latency).
+- (void)setHostTimeMIDIOutputLatency:(NSTimeInterval)latency {
+    _hostTimeMIDIOutputLatency = latency;
+    _midiOut.latencyTicks.store(uint64_t(std::max(0.0, latency) * hostTicksPerSecond()), std::memory_order_relaxed);
+}
 
 #pragma mark - Lanes
 
@@ -262,7 +272,7 @@ static bool validLane(NSInteger lane) { return lane >= 0 && lane < DT_LANE_COUNT
     _midiOut.hostTimeBlock = self.hostTimeMIDIOutputBlock;
     const double ticksPerSecond = hostTicksPerSecond();
     _midiOut.ticksPerSample = ticksPerSecond / format.sampleRate;
-    _midiOut.latencyTicks = uint64_t(std::max(0.0, self.hostTimeMIDIOutputLatency) * ticksPerSecond);
+    self.hostTimeMIDIOutputLatency = self.hostTimeMIDIOutputLatency;  // into ticks
     _kernel.setMIDIOutput(sendMIDI, &_midiOut);
     _clock.musicalContext = self.musicalContextBlock;
     _clock.transportState = self.transportStateBlock;

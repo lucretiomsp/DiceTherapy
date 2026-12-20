@@ -11,8 +11,9 @@ still plays the Phase 1 test tone).
 
 ```
 project.yml            XcodeGen spec (the source of truth for the Xcode project)
-App/                   container app: AVAudioSession, AVAudioEngine hosting the AU in-process, the state file,
-                       VirtualMIDIOut (CoreMIDI virtual source "DiceTherapy" = standalone MIDI out)
+App/                   container app: AudioHost (AVAudioSession events, AVAudioEngine hosting the AU in-process,
+                       the state file), VirtualMIDIOut (CoreMIDI virtual source "DiceTherapy" + an output port to one
+                       destination = standalone MIDI out and clock), MIDIRouting (port choices, kept across launches)
 AUExtension/           extension: Info.plist (AudioComponents) + AudioUnitViewController (AU factory + view)
 Shared/
   AudioUnit/           DTAudioUnit (ObjC++ AUAudioUnit: kernel, parameter tree, fullState), DiceTherapyAudioUnit
@@ -26,7 +27,8 @@ UI/                    SwiftUI, shared by app and extension: SequencerModel (own
                        keeps pattern, mute, mix and saved document in step with the AU; polls the playhead),
                        LaneInfo (what a lane shows, as values), MainView (the three layouts, shortcuts, Info sheet),
                        LanesPane / LaneRow / LaneGrid (Canvas step grid, tap and hold-drag), HeroView, DieButton,
-                       SlotsPanel, ControlsPanel + OutputPanel, TopBar, Theme (the web's colours and type)
+                       SlotsPanel, ControlsPanel + OutputPanel (+ MIDIPortsView, app only), MIDIPortSettings,
+                       TopBar, Theme (the web's colours and type)
 Tests/Kernel/          PatternPlayer and VoiceBank/Mixer tests, plain C++, run on the Mac
 Packages/DiceSequencer/
   Sources/DTPattern/   DTPattern.h: the flat pattern (plain C) the kernel plays; filled by Session
@@ -201,3 +203,21 @@ The UI is only compile-checked here (no simulator on this machine). On a device:
 6. **Accessibility:** VoiceOver reads each step as on the web ("Saw step 5: C3, 2 steps") with Longer / Shorter
    actions; Reduce Motion stops the die's tumble and the slot blink; Dynamic Type grows the text up to 1.4×.
    A hardware keyboard: Space, D, R, ⌘Z, ⇧⌘Z.
+
+## Phase 7 test on the device
+
+The app only (in a host none of this shows: the host routes MIDI and runs the clock).
+
+1. **Ports:** Setup > Output has **Notes to** (the virtual source "DiceTherapy", or one destination: a device, a
+   network session, another app's MIDI input) and **Clock out** (Off, the virtual source, or a destination). Plug a
+   USB/Bluetooth MIDI device in or out while the menus are open: the list follows. A chosen port that is unplugged
+   shows "(not connected)", sends nothing, and plays again when it is back. The choices survive a relaunch.
+2. **Clock:** send the clock to a drum machine app or AUM (as clock source, its "DiceTherapy" input). Play: it starts
+   with DiceTherapy's first step and follows tempo changes from the next step. Stop: it stops. Switch the clock on
+   while playing: the other side starts on the next bar line. Clock and notes can go to different ports.
+3. **Interruption:** play, then take a phone call or start Siri: the transport stops. At the end it plays on if iOS
+   says so (as music apps do); else press Play.
+4. **Route change:** play through headphones and unplug them: the transport stops (it does not carry on out of the
+   speaker). Bluetooth headphones: MIDI stays in time with the audio after the switch (the latency is read again).
+5. **Background:** playing, go to the home screen: it plays on (and keeps sending MIDI). Stopped, go to the home
+   screen: the app lets the audio go (no audio indicator, no battery use) and starts again when you come back.

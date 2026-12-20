@@ -71,6 +71,8 @@ struct OutputPanel: View {
     @ObservedObject var model: SequencerModel
     /// where MIDI goes from here: the app's virtual source, or the host's routing
     let midiDestination: String
+    /// the app's MIDI port menus (notes, clock); nil in a host, which routes MIDI itself
+    var ports: MIDIPortSettings?
     @State private var naming = false
     @State private var presetName = ""
 
@@ -87,6 +89,7 @@ struct OutputPanel: View {
             if model.commonOutput == nil {
                 Text("Lanes differ: set each one with its mix key.").dtNote(11)
             }
+            if let ports { MIDIPortsView(settings: ports) }
             Text("MIDI: \(midiDestination). Every lane on the channel of its number, melodies 1–8, drums 9–16 (each hit C3, MIDI 48). Muted lanes, and lanes left out by a solo, send nothing. Microtones go as pitch bend, range ±2 semitones (set by RPN).")
                 .dtNote(11)
                 .fixedSize(horizontal: false, vertical: true)
@@ -136,5 +139,40 @@ struct OutputPanel: View {
             Text("Presets")
         }
         .buttonStyle(TextKeyStyle())
+    }
+}
+
+/// The standalone app's MIDI ports (the web's MIDI out and Clock out menus): where the notes go, and where the
+/// MIDI clock goes, if anywhere.
+struct MIDIPortsView: View {
+    @ObservedObject var settings: MIDIPortSettings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            row("Notes to", selection: $settings.notes, choices: [.virtualSource] + settings.ports.map { .port($0.id) })
+            row("Clock out", selection: $settings.clock,
+                choices: [.off, .virtualSource] + settings.ports.map { .port($0.id) })
+            Text("Clock: 24 ppqn with Play and Stop. Start goes out on a bar line, so switching it on while playing joins at the next bar. Other apps also find the notes on the virtual source “\(settings.sourceName)”.")
+                .dtNote(11)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func row(_ title: String, selection: Binding<MIDIPortSettings.Choice>,
+                     choices: [MIDIPortSettings.Choice]) -> some View {
+        HStack(spacing: 10) {
+            Text(title).dtFont(.key, 13).textCase(.uppercase).tracking(1).fixedSize()
+            Spacer(minLength: 0)
+            Menu {
+                Picker(title, selection: selection) {
+                    ForEach(choices, id: \.self) { c in Text(settings.label(c)).tag(c) }
+                }
+            } label: {
+                Text(settings.label(selection.wrappedValue)).lineLimit(1).truncationMode(.middle)
+            }
+            .buttonStyle(TextKeyStyle())
+            .accessibilityLabel(title)
+            .accessibilityValue(settings.label(selection.wrappedValue))
+        }
     }
 }

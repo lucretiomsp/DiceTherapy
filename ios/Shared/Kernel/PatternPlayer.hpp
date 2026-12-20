@@ -16,6 +16,12 @@
 //
 // Each lane's output mode says where its notes go: the built-in voice (Internal), MIDI out, or both.
 //
+// MIDI clock out (setClockOut, the standalone app), like clockTicks/clockStop in midi-output.js: 24 ppqn,
+// 6 clocks per 16th laid on the step grid when the step plays (so a tempo change reaches the clock from the
+// next step, as the notes); Start just before the first clock, only on a bar line (so switching it on while
+// playing joins at the next bar); Stop after the clocks already sent. No Song Position Pointer. Only on the
+// internal transport: a host has its own clock.
+//
 // Real-time safe: no allocation, no locks. Plain C++ (no AudioToolbox), so it can be tested on the Mac
 // (see ios/Tests/Kernel).
 #pragma once
@@ -59,6 +65,10 @@ public:
     virtual void laneNoteOff(int lane) = 0;
     /// One MIDI 1.0 message at an absolute sample time.
     virtual void laneMIDI(int64_t sampleTime, const uint8_t* bytes, int length) = 0;
+    /// One MIDI clock message (0xF8 clock, 0xFA Start, 0xFC Stop) at an absolute sample time, which may lie
+    /// past the end of the buffer (the 6 clocks of a step are sent when the step plays). Kept apart from the
+    /// notes so the clock can go to a port of its own.
+    virtual void clockMIDI(int64_t sampleTime, uint8_t status) { (void)sampleTime; (void)status; }
 };
 
 class PatternPlayer {
@@ -74,6 +84,11 @@ public:
     /// Internal transport (used when the host has none, e.g. the standalone app).
     void setInternalPlaying(bool on) { internalPlaying_.store(on, std::memory_order_relaxed); }
     bool internalPlaying() const { return internalPlaying_.load(std::memory_order_relaxed); }
+
+    /// MIDI clock out with the internal transport. Switched on while playing, it starts at the next bar line;
+    /// switched off, a Stop follows the clocks already sent.
+    void setClockOut(bool on) { clockOut_.store(on, std::memory_order_relaxed); }
+    bool clockOut() const { return clockOut_.load(std::memory_order_relaxed); }
 
     /// The pattern step heard now (at the start of the last buffer), -1 when stopped.
     int playhead() const { return playhead_.load(std::memory_order_relaxed); }
@@ -103,6 +118,8 @@ public:
         playing_ = false;
         hasLast_ = false;
         internalBeat_ = 0.0;
+        clockRunning_ = false;
+        clockLast_ = std::numeric_limits<int64_t>::min() / 2;
         for (auto& p : pending_) p = Pending{};
         playhead_.store(-1, std::memory_order_relaxed);
     }
@@ -141,6 +158,9 @@ public:
         const bool hostBeat = clock.hasTransport && clock.hasBeat;
         if (!hostBeat && !playing_) internalBeat_ = 0.0;  // the internal clock starts at the top
         const double beat = hostBeat ? clock.beat : internalBeat_;
+
+        clockWanted_ = !clock.hasTransport && clockOut();
+        if (clockRunning_ && !clockWanted_) clockStop(start_);  // switched off while playing
 
         if (!playing_) {
             startPlaying(start_);
@@ -195,6 +215,7 @@ public:
 private:
     static constexpr int kMaxCrossings = 64;
     static constexpr int64_t kBarSteps = 16;              // a 4/4 bar in 16ths
+    static constexpr int kClocksPerStep = 6;              // MIDI clock: 24 ppqn
     static constexpr double kJumpTolerance = 1.0 / 64.0;  // beats; more than this is a locate
 
     struct Pending {
@@ -214,7 +235,31 @@ private:
         if (!hold) patterns_.promote();
     }
 
+    /// Start (on a bar line only), then the step's 6 clocks; never out of order, never before the last Stop.
+    void clockStep(int64_t s, int64_t t) {
+        if (!clockWanted_) return;
+        if (!clockRunning_) {
+            if (s % kBarSteps != 0) return;  // start, or join while playing, on a bar line
+            clockLast_ = std::max(t, clockLast_ + 1);
+            out_->clockMIDI(clockLast_, 0xFA);
+            clockRunning_ = true;
+        }
+        for (int n = 0; n < kClocksPerStep; ++n) {
+            clockLast_ = std::max(t + std::llround(double(n) * samplesPerStep_ / kClocksPerStep), clockLast_);
+            out_->clockMIDI(clockLast_, 0xF8);
+        }
+    }
+
+    /// Stop after the clocks already sent (they may lie past `t`).
+    void clockStop(int64_t t) {
+        if (!clockRunning_) return;
+        clockRunning_ = false;
+        clockLast_ = std::max(t, clockLast_ + 1);
+        out_->clockMIDI(clockLast_, 0xFC);
+    }
+
     void playStep(int64_t s, int64_t t) {
+        clockStep(s, t);
         takeNewPattern(s);
         const DTPattern& p = patterns_.current();
         if (p.steps == 0) { playhead_.store(-1, std::memory_order_relaxed); return; }
@@ -281,6 +326,7 @@ private:
 
     /// Transport stop: note-offs for what is sounding, All Notes Off on every channel, voices released.
     void stopAll(int64_t t) {
+        clockStop(t);
         endNotes(t);
         for (int k = 0; k < DT_LANE_COUNT; ++k) {
             const uint8_t msg[3] = {uint8_t(0xB0 | k), 123, 0};
@@ -303,6 +349,11 @@ private:
     int64_t last_ = 0;          // last 16th played (absolute)
     bool hasLast_ = false;
 
+    // MIDI clock out
+    bool clockWanted_ = false;  // this buffer: clock out on, and the internal transport in use
+    bool clockRunning_ = false; // Start sent, Stop not yet
+    int64_t clockLast_ = std::numeric_limits<int64_t>::min() / 2;  // time of the last clock message
+
     // this buffer
     int64_t start_ = 0;
     uint32_t frames_ = 0;
@@ -318,6 +369,7 @@ private:
     std::atomic<uint8_t> laneOutput_[DT_LANE_COUNT];
     std::atomic<bool> laneMute_[DT_LANE_COUNT] = {};
     std::atomic<bool> internalPlaying_{false};
+    std::atomic<bool> clockOut_{false};
     std::atomic<int> playhead_{-1};
     std::atomic<bool> followsHost_{false};
 };

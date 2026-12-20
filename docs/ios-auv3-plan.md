@@ -363,14 +363,43 @@ Notes from doing it:
 
 ### Phase 7: Standalone app polish
 **Goal:** the container app is a complete instrument on its own.
-- [ ] Internal transport, tempo, start/stop; background audio.
+- [x] Internal transport, tempo, start/stop; background audio (interruptions, route changes, media reset,
+      idle in the background).
 - [x] CoreMIDI virtual output for MIDI out without a host (done in Phase 1).
-- [ ] Port choice (send to a specific destination); MIDI clock out
+- [x] Port choice (send to a specific destination); MIDI clock out
       (24 ppqn, like the web app) optional.
-- [ ] Optional: Ableton Link for tempo sync between apps.
+- [ ] Optional: Ableton Link for tempo sync between apps. Not done: LinkKit is a separate download from Ableton
+      (its own licence, sign-up), not a package Xcode can fetch; see the notes.
 - [x] Export as Coypu script (`export/coypu.js`): done in Phase 6 (copied to the clipboard; a share sheet is optional).
+- [ ] On-device check: see "Phase 7 test on the device" in `ios/README.md`.
 
 **Done when:** the app alone rolls, plays, and sends MIDI to other apps or hardware.
+
+Notes from doing it:
+- **Transport and tempo** were already there (Phase 3's internal clock; Play/Stop through
+  `internalTransportPlaying`). A tempo change reaches the kernel with the pattern and is taken at the next 16th, as
+  the web app's scheduler does, so it was left so.
+- **Audio session** (`App/AudioHost.swift`): an interruption stops the transport and, when it ends, restarts the
+  engine, and the transport too if it was playing and iOS says `shouldResume`. A route change sets the MIDI latency
+  again (`hostTimeMIDIOutputLatency` can now change while rendering: an atomic in the AU); losing the output device
+  (headphones out) stops the transport. A media services reset builds engine and AU again from the saved state (undo
+  history is lost, as on a relaunch). In the background with the transport stopped, the engine stops and the session
+  is released, so the app does not hold the audio hardware for nothing; it starts again on the way back.
+- **Clock out** is in the kernel (`PatternPlayer::setClockOut`), a port of `clockTicks`/`clockStop` in
+  `midi-output.js`: 6 clocks per 16th laid on the step grid when a step plays (sample-accurate, possibly past the
+  buffer end: MIDI is timestamped), Start just before the first clock and only on a bar line, Stop after the last
+  clock sent; no Song Position Pointer. Only on the internal transport, never in a host. It goes out on cable 1
+  (`dt::kClockCable`), notes on cable 0, so the app can route them apart; a host only ever gets cable 0.
+  3 new kernel tests.
+- **Ports** (`App/VirtualMIDIOut.swift`, `App/MIDIRouting.swift`, `UI/MIDIPortSettings.swift`): notes go to the
+  virtual source or one destination; the clock is off, on the virtual source or on a destination (as the web's
+  separate clock port). The audio thread reads the routes with a try-lock (`OSAllocatedUnfairLock.withLockIfAvailable`),
+  never waiting: when the main thread holds it, the last routes are used. Choices are kept by CoreMIDI unique ID; an
+  unplugged port keeps its choice and plays again when it is back (the web waits for its last port the same way). The
+  menus show in the app only (`MainView(ports:)`).
+- **Link** would need LinkKit (Ableton's iOS SDK, downloaded by hand after accepting its licence) added to the app target,
+  and the internal clock driven by Link's beat time instead of `internalBeat_`. The kernel already takes a beat
+  position (`ClockInfo.hasBeat`), so the app would pass Link's beat and tempo as a host would.
 
 ### Phase 8: Testing and release
 **Goal:** stable in real hosts, ready for the App Store.
