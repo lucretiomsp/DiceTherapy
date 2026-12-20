@@ -31,6 +31,7 @@ struct HeroView: View {
                     }
                     .lineLimit(1)
                     .fixedSize()
+                    .padding(.bottom, compact ? -12 : -18)   // the font's descender space: the name sits under the letter
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Root \(LET[ctx.root.L])\(acc)")
                     Text(sc.name).dtTitle(compact ? 20 : 28).lineLimit(2).minimumScaleFactor(0.7)

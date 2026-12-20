@@ -2,10 +2,12 @@ import DiceSequencer
 import SwiftUI
 import UIKit
 
-/// The whole UI, shared by the app and the extension. It adapts to the space it gets:
-/// - wide (≥ 700 pt: iPad, the app in landscape, big AU windows): a sidebar like the web's desktop layout
-///   (transport, hero, slots, settings, output) beside the scrolling lanes;
-/// - compact (iPhone portrait, AUM's small windows): a top strip and a switch between Lanes and Setup;
+/// The whole UI, shared by the app and the extension. Landscape-first: the wide layout is the main design
+/// (the iPhone app runs in landscape only), and the others cover what a host or an iPad window may give:
+/// - wide (≥ 640 pt: every iPhone in landscape, even the SE; iPad; the AU's preferred 960 × 540): a sidebar
+///   like the web's desktop layout (transport, hero, slots, settings, output) beside the scrolling lanes;
+/// - compact (narrow: iPad portrait split view, AUM's small windows): a top strip and a switch between
+///   Lanes and Setup;
 /// - strip (< 260 pt high: Loopy Pro widgets, docked AU views): transport, die and slots only.
 struct MainView: View {
     @ObservedObject var model: SequencerModel
@@ -20,7 +22,8 @@ struct MainView: View {
 
     enum Tab: String, CaseIterable { case lanes = "Lanes", setup = "Setup" }
 
-    static let wideWidth: CGFloat = 700
+    /// low enough for an iPhone SE in landscape (667 pt); notched phones lose ~50–60 pt a side to the safe area
+    static let wideWidth: CGFloat = 640
     static let stripHeight: CGFloat = 260
 
     var body: some View {
@@ -56,7 +59,8 @@ struct MainView: View {
     /* ------------------------------- layouts ------------------------------ */
 
     private func wide(_ size: CGSize) -> some View {
-        let side: CGFloat = min(360, max(300, size.width * 0.34))
+        // a narrower sidebar on phones in landscape, so the lanes keep at least 2 beats per row
+        let side: CGFloat = min(360, max(size.width < 820 ? 260 : 300, size.width * 0.34))
         return HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -66,7 +70,7 @@ struct MainView: View {
                         RegenerateKey(model: model)
                     }
                     HistoryKeys(model: model)
-                    Panel { HeroView(model: model) }
+                    Panel { HeroView(model: model, compact: side < 300) }
                     Panel { SlotsPanel(model: model) }
                     Panel { ControlsPanel(model: model) }
                     Panel { OutputPanel(model: model, midiDestination: midiDestination) }
@@ -92,7 +96,7 @@ struct MainView: View {
                 }
                 HStack(spacing: 4) {
                     PlayKey(model: model, height: 40)
-                    RegenerateKey(model: model, showsTitle: size.width >= 400)
+                    RegenerateKey(model: model, showsTitle: size.width >= 520)
                     HistoryKeys(model: model, iconsOnly: true)
                 }
                 Segmented(options: Tab.allCases, selection: tab, title: { $0.rawValue }, pick: { tab = $0 })

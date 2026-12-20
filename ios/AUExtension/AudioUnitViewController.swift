@@ -32,7 +32,7 @@ public class AudioUnitViewController: AUViewController, AUAudioUnitFactory {
             host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         host.didMove(toParent: self)
-        // compact layout by default; the view adapts to whatever size the host gives it
-        preferredContentSize = CGSize(width: 480, height: 640)
+        // landscape-first: the wide layout by default; the view adapts to whatever size the host gives it
+        preferredContentSize = CGSize(width: 960, height: 540)
     }
 }

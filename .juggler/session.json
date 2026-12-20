@@ -4,6 +4,7 @@
   "writtenBy": "v0.8.7",
   "conversationOrder": [
     "conv_2pfdr04xd",
+    "conv_ahuwkakjc",
     "conv_stdi0naz2",
     "conv_sn15d0yek",
     "conv_l2egyzwld",
@@ -274,6 +275,18 @@
     },
     {
       "content": "is working . what happens when I rotate screen? should we go for an horizontal honly or what?",
+      "attachments": []
+    },
+    {
+      "content": "make the design landscape-first.",
+      "attachments": []
+    },
+    {
+      "content": "how do I send the app to my ipad?",
+      "attachments": []
+    },
+    {
+      "content": "only via cable?",
       "attachments": []
     }
   ],
