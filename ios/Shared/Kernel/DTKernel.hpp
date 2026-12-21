@@ -65,6 +65,13 @@ public:
         for (auto* v : {&scratch_, &left_, &right_, &live_}) { v->clear(); v->shrink_to_fit(); }
     }
 
+    /// Any thread (AUAudioUnit reset, which hosts call on stop and seek): the next buffer ends every note,
+    /// the sequencer's (MIDI note-offs, All Notes Off) and live input's. The transport goes on.
+    void reset() {
+        player_.requestReset();
+        liveReset_.store(true, std::memory_order_relaxed);
+    }
+
     void setMIDIOutput(MIDIOutputFn fn, void* context) {
         midiOutContext_ = context;
         midiOut_.store(fn, std::memory_order_release);
@@ -124,6 +131,7 @@ public:
         bindOutput(out, frameCount);
 
         const AUEventSampleTime start = AUEventSampleTime(timestamp->mSampleTime);
+        if (liveReset_.exchange(false, std::memory_order_relaxed)) voice_.allNotesOff();
         player_.begin(clock, start, frameCount);
         mixer_.setStepSeconds(player_.stepSeconds());
         AUAudioFrameCount done = 0;
@@ -234,6 +242,7 @@ private:
     Mixer mixer_;
     PatternPlayer player_;
     std::atomic<float> masterGain_{0.8f};
+    std::atomic<bool> liveReset_{false};
 
     std::atomic<MIDIOutputFn> midiOut_{nullptr};
     void* midiOutContext_ = nullptr;

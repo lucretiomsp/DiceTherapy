@@ -3,6 +3,7 @@
   "minReader": 5,
   "writtenBy": "v0.8.7",
   "conversationOrder": [
+    "conv_09qzn3pjs",
     "conv_563lofj0e",
     "conv_oksps5f76",
     "conv_2pfdr04xd",
@@ -17,7 +18,7 @@
     "conv_urr8f577p",
     "conv_cp613ivef"
   ],
-  "activeConversationId": "conv_563lofj0e",
+  "activeConversationId": "conv_09qzn3pjs",
   "messageHistory": [
     {
       "content": "we must clean up this mess. everything lives inside html. we need separate files for html and css and js. js probably many file. act as a senior developer with knowledge of Design Patterns",
@@ -305,6 +306,14 @@
     },
     {
       "content": "so now ok?",
+      "attachments": []
+    },
+    {
+      "content": "let's go for phase 8 buddy",
+      "attachments": []
+    },
+    {
+      "content": "we are almost there buddy - oder?",
       "attachments": []
     }
   ],

@@ -18,6 +18,7 @@
 		1EE53A9D7AC593F97B313413 /* LanesPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E0D91F61F49B711B791A777 /* LanesPane.swift */; };
 		24E4CA863C67E1FA49B562C4 /* LaneRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB76DF137E9094DE4363CC0A /* LaneRow.swift */; };
 		2C839BA857E93B924372F224 /* AudioUnitViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8392F0F7AEBD816BAFDB03F1 /* AudioUnitViewController.swift */; };
+		2F7E4B9EBD16A8011FA89C1E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5ECF0D6A85AD3FD8E8E4C4C0 /* PrivacyInfo.xcprivacy */; };
 		361DD0EF97A8BF6BB418E5C2 /* MIDIPortSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60B579A77828719BF7762E22 /* MIDIPortSettings.swift */; };
 		3D67C5F98145D03899F24E69 /* DieButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C818C5E00F37414B99BA5EA2 /* DieButton.swift */; };
 		3DA276EB7114BC95FD8AFA33 /* AudioUnitInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17421A8BEFB558969930917 /* AudioUnitInfo.swift */; };
@@ -40,10 +41,12 @@
 		A09194FBEE4B2682EDCEF048 /* VirtualMIDIOut.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63B4877A62FAF9728DC0103 /* VirtualMIDIOut.swift */; };
 		A1486C05836946490C883A85 /* SlotsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9742546AFD34E9B5120CB8E7 /* SlotsPanel.swift */; };
 		B4490A3AF2F9F6E756807BB0 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4144138DE7671F2CC5FA990 /* MainView.swift */; };
+		BBC9C4870EB0672A9DAA0664 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E2CF0544B60D4B0A2672E7AE /* PrivacyInfo.xcprivacy */; };
 		C130C703999E53617A3EC712 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4144138DE7671F2CC5FA990 /* MainView.swift */; };
 		C139E61622401A1FBFCAC425 /* DTAudioUnit.mm in Sources */ = {isa = PBXBuildFile; fileRef = 54F3C07BFC3362B21441256E /* DTAudioUnit.mm */; };
 		CACC428DBA98F7F41786CA70 /* ControlsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE5EFA472CA8624A18853307 /* ControlsPanel.swift */; };
 		DD15690554C25D86320B0C90 /* DTAudioUnit.mm in Sources */ = {isa = PBXBuildFile; fileRef = 54F3C07BFC3362B21441256E /* DTAudioUnit.mm */; };
+		E1E84F673F33B99357DAEEF6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A6710E7374BC10839A84693A /* Assets.xcassets */; };
 		EBE951C0203BA8B0E57C11C0 /* LanesPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E0D91F61F49B711B791A777 /* LanesPane.swift */; };
 		EC312C47041AC11D3B7F836C /* SlotsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9742546AFD34E9B5120CB8E7 /* SlotsPanel.swift */; };
 		EDC6EB73ED597605B18C758D /* adsr.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A13232E66F17B9D506A770A5 /* adsr.cpp */; };
@@ -98,6 +101,7 @@
 		55E3E4B78D7D019F2CDB6FAD /* oscillator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = oscillator.h; sourceTree = "<group>"; };
 		58BD5F55A662818794189BD4 /* DiceTherapyAU.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = DiceTherapyAU.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5BD996E267701E91000F55AD /* DiceTherapy.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = DiceTherapy.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5ECF0D6A85AD3FD8E8E4C4C0 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		60B579A77828719BF7762E22 /* MIDIPortSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MIDIPortSettings.swift; sourceTree = "<group>"; };
 		64E0F8943A30E46973743F60 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		8392F0F7AEBD816BAFDB03F1 /* AudioUnitViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioUnitViewController.swift; sourceTree = "<group>"; };
@@ -108,6 +112,7 @@
 		9FDB93A4291261C2EBE3F1B7 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		A13232E66F17B9D506A770A5 /* adsr.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = adsr.cpp; sourceTree = "<group>"; };
 		A63B4877A62FAF9728DC0103 /* VirtualMIDIOut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMIDIOut.swift; sourceTree = "<group>"; };
+		A6710E7374BC10839A84693A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AE5EFA472CA8624A18853307 /* ControlsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsPanel.swift; sourceTree = "<group>"; };
 		AFB021FFDE24CA96A194D886 /* Automation.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Automation.hpp; sourceTree = "<group>"; };
 		B17421A8BEFB558969930917 /* AudioUnitInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioUnitInfo.swift; sourceTree = "<group>"; };
@@ -120,6 +125,7 @@
 		DA3CC3EFAAB12B7121B6FE0E /* LaneInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaneInfo.swift; sourceTree = "<group>"; };
 		DDD5E549CB9F31D97D7B028B /* TopBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopBar.swift; sourceTree = "<group>"; };
 		DE12F18A66F129790AEB2D61 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		E2CF0544B60D4B0A2672E7AE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		E4144138DE7671F2CC5FA990 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
 		E6676494ABE73E089594E71C /* SequencerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SequencerModel.swift; sourceTree = "<group>"; };
 		FA0DA24AC6C3AD583BA37C7E /* DiceTherapy-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "DiceTherapy-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -231,11 +237,13 @@
 		B67EB8F1F1A9B19755010BEE /* App */ = {
 			isa = PBXGroup;
 			children = (
+				A6710E7374BC10839A84693A /* Assets.xcassets */,
 				C759955DDC9DD2E165BA0431 /* AudioHost.swift */,
 				DE12F18A66F129790AEB2D61 /* ContentView.swift */,
 				27AEB841DC9F7CB8E5718A94 /* DiceTherapyApp.swift */,
 				44DB40495D7E82444FB66B74 /* Info.plist */,
 				01E8E008AD43EDE32E6DFB33 /* MIDIRouting.swift */,
+				5ECF0D6A85AD3FD8E8E4C4C0 /* PrivacyInfo.xcprivacy */,
 				A63B4877A62FAF9728DC0103 /* VirtualMIDIOut.swift */,
 			);
 			path = App;
@@ -295,6 +303,7 @@
 			children = (
 				8392F0F7AEBD816BAFDB03F1 /* AudioUnitViewController.swift */,
 				64E0F8943A30E46973743F60 /* Info.plist */,
+				E2CF0544B60D4B0A2672E7AE /* PrivacyInfo.xcprivacy */,
 			);
 			path = AUExtension;
 			sourceTree = "<group>";
@@ -307,6 +316,7 @@
 			buildConfigurationList = 856BEF1FDE4AA9C3DDD84178 /* Build configuration list for PBXNativeTarget "DiceTherapy" */;
 			buildPhases = (
 				C9A4003605E9F33607AD5ECF /* Sources */,
+				B1C2AE35A3A1DBD4E960E799 /* Resources */,
 				7042F8D9865AF42A4A859AAA /* Frameworks */,
 				7D899BF095859E6252421863 /* Embed Foundation Extensions */,
 			);
@@ -328,6 +338,7 @@
 			buildConfigurationList = F868274CF6B8B1A320477849 /* Build configuration list for PBXNativeTarget "DiceTherapyAU" */;
 			buildPhases = (
 				132B7A4B43F5E94A2B56FDE2 /* Sources */,
+				4D773FD9334EDDC02AE5666F /* Resources */,
 				47B14DA2B7D1769CB3E5A242 /* Frameworks */,
 			);
 			buildRules = (
@@ -381,6 +392,26 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4D773FD9334EDDC02AE5666F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BBC9C4870EB0672A9DAA0664 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B1C2AE35A3A1DBD4E960E799 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E1E84F673F33B99357DAEEF6 /* Assets.xcassets in Resources */,
+				2F7E4B9EBD16A8011FA89C1E /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		132B7A4B43F5E94A2B56FDE2 /* Sources */ = {

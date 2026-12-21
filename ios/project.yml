@@ -51,6 +51,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.domenicocipriani.dicetherapy
         INFOPLIST_FILE: App/Info.plist
+        # App/Assets.xcassets: a placeholder drawn by tools/icon/make-icon.swift. Hosts show it for the AU too.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - target: DiceTherapyAU
         embed: true

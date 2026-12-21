@@ -129,7 +129,9 @@ double hostTicksPerSecond() {
                                                              busType:AUAudioUnitBusTypeOutput
                                                               busses:@[ _outputBus ]];
     [self setUpParameterTree];
-    self.maximumFramesToRender = 512;
+    // Hosts set their own before allocating; this default covers one that does not. iOS renders 4096-frame
+    // buffers with the screen locked, and a buffer above the maximum would render silence.
+    self.maximumFramesToRender = 4096;
     return self;
 }
 
@@ -286,6 +288,12 @@ static bool validLane(NSInteger lane) { return lane >= 0 && lane < DT_LANE_COUNT
     _clock = HostClockBlocks{};
     _kernel.deallocate();
     [super deallocateRenderResources];
+}
+
+/// Hosts call it on stop and seek: every note ends at the next buffer (MIDI note-offs and All Notes Off too).
+- (void)reset {
+    [super reset];
+    _kernel.reset();
 }
 
 - (AUInternalRenderBlock)internalRenderBlock {

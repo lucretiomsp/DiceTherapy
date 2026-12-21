@@ -403,13 +403,47 @@ Notes from doing it:
 
 ### Phase 8: Testing and release
 **Goal:** stable in real hosts, ready for the App Store.
-- [ ] Host matrix: AUM, Loopy Pro, Drambo, Cubasis, GarageBand, Logic Pro for iPad; sample rates
-      44.1/48 kHz; buffer sizes 64–1024; multiple instances.
-- [ ] Memory and CPU profiling; check behaviour under memory pressure (AU extensions have tight limits).
-- [ ] Edge cases: tempo changes mid-bar, loop jumps, transport stop with notes held, sample-rate change.
-- [ ] App Store assets, privacy manifest, TestFlight beta.
+- [x] Host matrix, simulated on the Mac: `ios/Tests/Kernel/host_matrix_test.mm` drives the whole kernel at
+      44.1/48/96 kHz, buffers of 1–4096 frames, several instances.
+- [ ] Host matrix on the device: AUM, Loopy Pro, Drambo, Cubasis, GarageBand, Logic Pro for iPad (checklist in
+      [`ios-release.md`](ios-release.md), section 2).
+- [x] Memory and CPU measured on the Mac (figures in the notes). [ ] On the device: Instruments, memory pressure
+      (`ios-release.md`, section 3).
+- [x] Edge cases: tempo changes mid-bar, loop jumps, transport stop with notes held, sample-rate change (tested, and
+      fixed where they failed).
+- [x] Privacy manifests, export-compliance key, placeholder app icon, App Store metadata draft.
+      [ ] TestFlight beta (`ios-release.md`, section 4).
 
 **Done when:** a TestFlight build passes the host matrix without crashes, clicks or stuck notes.
+
+Notes from doing it:
+- **The host-matrix test** builds `DTKernel` as Objective-C++ against the Mac's AudioToolbox and gives it fake
+  timestamps, clocks and `AURenderEvent`s. Every run checks: no stuck MIDI notes, no note-on twice without a note-off,
+  MIDI in time order, audio finite, no denormals, never past full scale. Then: the same MIDI and audio (to the sample)
+  whatever the buffer size, fixed or varying; the same notes at every sample rate; every 16th exactly once through
+  tempo changes and a ritardando; notes cut at loop jumps and locates, with the right step after them; stop and reset
+  with notes held; a sample-rate change while playing; mute and live MIDI events inside a buffer; null output buffers;
+  one instance unchanged by others rendering next to it; and a fuzz of all of it (6 seeds).
+- **Fixed: step timing depended on the buffer size at 44.1 kHz.** At 120 BPM a 16th is 5512.5 samples. Each buffer
+  computes the next step's offset from its own start, so a plain round put a tie a sample early or late depending on
+  where the buffer began. A step a sample apart also changed which overlapping note got cut. Ties now always round
+  down (`kTieBias`, 1e-6 samples), and output is identical for every buffer size.
+- **Fixed: MIDI notes left hanging after a re-allocate.** `PatternPlayer::init` (every `allocateRenderResources`, e.g.
+  after a sample-rate change) used to forget the sounding notes without note-offs. Now the first buffer after it ends
+  them (note-offs, All Notes Off, at the new timeline's start) and play starts again from there.
+- **New: `-[DTAudioUnit reset]`** (hosts call it on stop and seek) ends every note at the next buffer, sequencer and
+  live input, and the transport goes on.
+- **`maximumFramesToRender` defaults to 4096** (was 512). Hosts set their own; one that did not would get silence
+  at iOS's 4096-frame buffers with the screen locked.
+- **Not fixed (host side):** an AU removed while playing cannot send its note-offs any more; a downstream synth may
+  hold a note. The device checklist notes which hosts do this.
+- **Memory:** kernel 99 KB + 0.55 MB of buffers at 48 kHz (0.93 MB at 96 kHz); an undo step ~15 KB of JSON, so the
+  full history stays under ~5 MB. Small enough that nothing is shed on a memory warning; Instruments on the device
+  decides. **CPU** on the Mac: 4.4% of a core at 96 kHz / 64 frames with every lane busy (the worst case).
+- **Release files:** `ios/App/PrivacyInfo.xcprivacy` (UserDefaults CA92.1 for the MIDI port choices; system boot time
+  35F9.1 for `systemUptime` in the undo history) and `ios/AUExtension/PrivacyInfo.xcprivacy` (boot time only);
+  `ITSAppUsesNonExemptEncryption = NO` in both Info.plists; `LSApplicationCategoryType` music;
+  `ios/App/Assets.xcassets` with a placeholder icon drawn by `tools/icon/make-icon.swift`. Name: **DiceTherapy**.
 
 ---
 

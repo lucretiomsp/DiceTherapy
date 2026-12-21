@@ -132,6 +132,21 @@ cd ios && clang++ -std=c++17 -O2 -Wall -Wextra -IShared/Kernel -IShared/DSP/dais
   Shared/DSP/daisysp/Synthesis/oscillator.cpp -o build/voice_bank_test && build/voice_bank_test
 ```
 
+The host matrix (Phase 8): the whole `DTKernel`, as hosts drive it. Sample rates 44.1/48/96 kHz, buffers of 1–4096 frames
+(fixed or varying), tempo changes mid-bar, loop jumps, locates, stop with notes held, reset, a sample-rate change while
+playing, render events inside a buffer, null buffers, several instances, and a fuzz run of all of it. It checks: no stuck
+MIDI notes, the same MIDI and audio whatever the buffer size, MIDI in time order, audio finite, no denormals, never past
+full scale. It also prints the memory footprint and the render speed at 96 kHz / 64 frames. Objective-C++ (the render
+events come from AudioToolbox), so it needs the Mac SDK, nothing else:
+
+```sh
+cd ios && clang++ -std=c++17 -O2 -Wall -Wextra -fobjc-arc -IShared/Kernel -IShared/DSP/daisysp \
+  -IShared/DSP/daisysp/Utility -IPackages/DiceSequencer/Sources/DTPattern/include \
+  Tests/Kernel/host_matrix_test.mm Shared/DSP/daisysp/Synthesis/oscillator.cpp \
+  Shared/DSP/daisysp/Control/adsr.cpp -framework AudioToolbox -framework Foundation \
+  -o build/host_matrix_test && build/host_matrix_test
+```
+
 ## Running on a device
 
 To run on a device, open `DiceTherapy.xcodeproj` and select the **DiceTherapy** scheme. Xcode 15.4 first
@@ -221,3 +236,8 @@ The app only (in a host none of this shows: the host routes MIDI and runs the cl
    speaker). Bluetooth headphones: MIDI stays in time with the audio after the switch (the latency is read again).
 5. **Background:** playing, go to the home screen: it plays on (and keeps sending MIDI). Stopped, go to the home
    screen: the app lets the audio go (no audio indicator, no battery use) and starts again when you come back.
+
+## Phase 8: release
+
+The host matrix, profiling, TestFlight and App Store steps are in [`docs/ios-release.md`](../docs/ios-release.md).
+Before a build goes out, run every test above (`swift test` and the three kernel tests).

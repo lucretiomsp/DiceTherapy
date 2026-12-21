@@ -112,17 +112,21 @@ public:
         for (auto& m : laneOutput_) m.store(kLaneOutputInternal, std::memory_order_relaxed);
     }
 
+    /// Called on every allocate (again after a sample-rate change). Notes left sounding by the last run are
+    /// not forgotten: the first buffer ends them (note-offs, All Notes Off), so no MIDI note hangs, and play
+    /// starts again from there.
     void init(double sampleRate, PlayerOutput* out) {
         sampleRate_ = sampleRate > 0 ? sampleRate : 44100.0;
         out_ = out;
-        playing_ = false;
         hasLast_ = false;
         internalBeat_ = 0.0;
-        clockRunning_ = false;
-        clockLast_ = std::numeric_limits<int64_t>::min() / 2;
-        for (auto& p : pending_) p = Pending{};
+        flush_ = true;
         playhead_.store(-1, std::memory_order_relaxed);
     }
+
+    /// Any thread (AUAudioUnit reset): the next buffer ends every note (MIDI note-offs, All Notes Off,
+    /// voices released). Play goes on.
+    void requestReset() { resetRequested_.store(true, std::memory_order_relaxed); }
 
     // --- Real-time (audio thread) ----------------------------------------------------------------
 
@@ -135,6 +139,13 @@ public:
         count_ = 0;
         next_ = 0;
         followsHost_.store(clock.hasTransport, std::memory_order_relaxed);
+        if (flush_) {  // first buffer after init: times restart (maybe at another rate), so end at start_
+            flush_ = false;
+            clockLast_ = std::numeric_limits<int64_t>::min() / 2;
+            if (playing_ || anyPending()) stopAll(start_);
+            playing_ = false;
+        }
+        if (resetRequested_.exchange(false, std::memory_order_relaxed) && (playing_ || anyPending())) cutAll(start_);
         {
             const DTPattern& p = patterns_.current();
             const double t = clock.hasTempo && clock.tempo > 0 ? clock.tempo : p.bpm > 0 ? double(p.bpm) : kDefaultTempo;
@@ -178,7 +189,10 @@ public:
         if (hasLast_ && s <= last_) s = last_ + 1;
         for (; count_ < kMaxCrossings; ++s) {
             // Rounded to the nearest sample; one that rounds to the buffer end belongs to the next buffer.
-            const int64_t off = std::llround((double(s) - pos) * samplesPerStep_);
+            // Ties go down, whatever the rounding error: at 44.1 kHz and 120 BPM a step is 5512.5 samples,
+            // and each buffer computes it from its own start, so a plain round would put it a sample earlier
+            // or later depending on the host's buffer size.
+            const int64_t off = std::llround((double(s) - pos) * samplesPerStep_ - kTieBias);
             if (off >= int64_t(frames)) break;
             offsets_[count_] = uint32_t(std::max<int64_t>(off, 0));
             steps_[count_] = s;
@@ -217,6 +231,7 @@ private:
     static constexpr int64_t kBarSteps = 16;              // a 4/4 bar in 16ths
     static constexpr int kClocksPerStep = 6;              // MIDI clock: 24 ppqn
     static constexpr double kJumpTolerance = 1.0 / 64.0;  // beats; more than this is a locate
+    static constexpr double kTieBias = 1e-6;              // samples: far above rounding error, far below a sample
 
     struct Pending {
         bool active = false;
@@ -324,15 +339,26 @@ private:
         }
     }
 
-    /// Transport stop: note-offs for what is sounding, All Notes Off on every channel, voices released.
-    void stopAll(int64_t t) {
-        clockStop(t);
+    bool anyPending() const {
+        for (auto& p : pending_)
+            if (p.active) return true;
+        return false;
+    }
+
+    /// Note-offs for what is sounding, All Notes Off on every channel, voices released.
+    void cutAll(int64_t t) {
         endNotes(t);
         for (int k = 0; k < DT_LANE_COUNT; ++k) {
             const uint8_t msg[3] = {uint8_t(0xB0 | k), 123, 0};
             out_->laneMIDI(t, msg, 3);
             out_->laneNoteOff(k);
         }
+    }
+
+    /// Transport stop: the clock's Stop, then every note ended.
+    void stopAll(int64_t t) {
+        clockStop(t);
+        cutAll(t);
         hasLast_ = false;
     }
 
@@ -342,6 +368,7 @@ private:
 
     // clock
     bool playing_ = false;
+    bool flush_ = false;        // set by init(): the next begin() ends what the last run left sounding
     double expectedBeat_ = 0.0;
     double internalBeat_ = 0.0;
     double samplesPerStep_ = 0.0;
@@ -370,6 +397,7 @@ private:
     std::atomic<bool> laneMute_[DT_LANE_COUNT] = {};
     std::atomic<bool> internalPlaying_{false};
     std::atomic<bool> clockOut_{false};
+    std::atomic<bool> resetRequested_{false};
     std::atomic<int> playhead_{-1};
     std::atomic<bool> followsHost_{false};
 };
